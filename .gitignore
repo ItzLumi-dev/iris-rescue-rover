@@ -1,0 +1,18 @@
+# Secrets (tidak ikut ter-upload ke GitHub)
+**/secrets.h
+app/lib/constants/mqtt_secrets.dart
+
+# Flutter & Android build artifacts
+app/.dart_tool/
+app/.packages
+app/build/
+app/release_apk/
+app/.gradle/
+app/android/.gradle/
+app/android/local.properties
+app/ios/.symlinks/
+*.lock
+*.zip
+upload_to_github.py
+.DS_Store
+Thumbs.db

@@ -1,0 +1,51 @@
+name: Build Flutter APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.x'
+          channel: 'stable'
+          cache: true
+
+      - name: Prepare Secrets Template
+        working-directory: app
+        run: |
+          if [ ! -f lib/constants/mqtt_secrets.dart ]; then
+            cp lib/constants/mqtt_secrets.example.dart lib/constants/mqtt_secrets.dart
+          fi
+
+      - name: Get Dependencies
+        working-directory: app
+        run: flutter pub get
+
+      - name: Build APK (Release)
+        working-directory: app
+        run: |
+          flutter build apk --release \
+            --dart-define=MQTT_BROKER="${{ secrets.MQTT_BROKER }}" \
+            --dart-define=MQTT_USER="${{ secrets.MQTT_USER }}" \
+            --dart-define=MQTT_PASS="${{ secrets.MQTT_PASS }}"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IrisRobotRemote-Release-APK
+          path: app/build/app/outputs/flutter-apk/app-release.apk
