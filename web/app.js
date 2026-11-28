@@ -21,27 +21,41 @@
   let mqttClient = null;
   let pingTimer = null;
   let activeDrive = 'STOP';
+  let armAngle = 180;
+  let gripAngle = 180;
+  const tempHistory = [];
 
   const el = {
-    mqttDot: document.getElementById('mqttDot'),
-    mqttText: document.getElementById('mqttText'),
-    diagPill: document.getElementById('diagPill'),
-    tempValue: document.getElementById('tempValue'),
-    tempBadge: document.getElementById('tempBadge'),
-    hotspotStatus: document.getElementById('hotspotStatus'),
-    activeDriveLabel: document.getElementById('activeDriveLabel'),
-    speedSlider: document.getElementById('speedSlider'),
-    speedValue: document.getElementById('speedValue'),
-    terminalLog: document.getElementById('terminalLog'),
-    btnOpenCam: document.getElementById('btnOpenCam'),
-    btnOpenCamCard: document.getElementById('btnOpenCamCard'),
-    camHostText: document.getElementById('camHostText'),
-    settingsModal: document.getElementById('settingsModal'),
-    cfgBroker: document.getElementById('cfgBroker'),
-    cfgPort: document.getElementById('cfgPort'),
-    cfgCamHost: document.getElementById('cfgCamHost'),
-    cfgUser: document.getElementById('cfgUser'),
-    cfgPass: document.getElementById('cfgPass'),
+    mqttDot: document.getElementById('mqtt-dot'),
+    mqttText: document.getElementById('mqtt-status-text'),
+    diagPill: document.getElementById('diag-pill'),
+    statSd: document.getElementById('stat-sd'),
+    statRtc: document.getElementById('stat-rtc'),
+    activeDrivePill: document.getElementById('active-drive-pill'),
+    tempDisplay: document.getElementById('temp-display'),
+    tempBadge: document.getElementById('temp-badge'),
+    firebaseStatus: document.getElementById('firebase-status'),
+    sparkStroke: document.getElementById('sparkline-stroke'),
+    sparkFill: document.getElementById('sparkline-fill'),
+    pwmSlider: document.getElementById('pwm-slider'),
+    pwmVal: document.getElementById('pwm-val'),
+    terminalStream: document.getElementById('terminal-stream'),
+    terminalBroker: document.getElementById('terminal-broker-label'),
+    armAngleText: document.getElementById('arm-angle-text'),
+    gripperStatus: document.getElementById('label-gripper-status'),
+    dpadContainer: document.getElementById('dpad-container'),
+    joystickContainer: document.getElementById('joystick-container'),
+    joystickKnob: document.getElementById('joystick-knob'),
+    btnSwitchDpad: document.getElementById('btn-switch-dpad'),
+    btnSwitchJoystick: document.getElementById('btn-switch-joystick'),
+    btnOpenCam: document.getElementById('btn-open-cam'),
+    linkCamMini: document.getElementById('link-cam-mini'),
+    modal: document.getElementById('settings-modal'),
+    cfgBroker: document.getElementById('cfg-broker'),
+    cfgPort: document.getElementById('cfg-port'),
+    cfgCamHost: document.getElementById('cfg-cam-host'),
+    cfgUser: document.getElementById('cfg-user'),
+    cfgPass: document.getElementById('cfg-pass'),
   };
 
   function loadConfig() {
@@ -57,8 +71,8 @@
     const host = (config.camHost || 'iriscam.local').trim();
     const url = host.startsWith('http') ? host : `http://${host}`;
     el.btnOpenCam.href = url;
-    el.btnOpenCamCard.href = url;
-    el.camHostText.textContent = host;
+    el.linkCamMini.href = url;
+    el.linkCamMini.textContent = `${host} ↗`;
   }
 
   function saveConfig(next) {
@@ -67,87 +81,113 @@
     syncCamLinks();
   }
 
-  function addLog(msg, cls = 'log-sys') {
-    const line = document.createElement('div');
-    line.className = cls;
-    const ts = new Date().toLocaleTimeString('en-GB', { hour12: false });
-    line.textContent = `[${ts}] ${msg}`;
-    el.terminalLog.appendChild(line);
-    while (el.terminalLog.children.length > 60) {
-      el.terminalLog.removeChild(el.terminalLog.firstChild);
-    }
-    el.terminalLog.scrollTop = el.terminalLog.scrollHeight;
+  function timeStr() {
+    const d = new Date();
+    return d.toTimeString().split(' ')[0] + '.' + String(d.getMilliseconds()).padStart(3, '0');
   }
 
-  function setMqttState(state, text) {
-    el.mqttDot.className = `dot ${state}`;
-    el.mqttText.textContent = text;
+  function appendLog(text, colorClass = 'text-inverse-on-surface') {
+    const div = document.createElement('div');
+    div.className = colorClass;
+    div.textContent = `[${timeStr()}] ${text}`;
+    el.terminalStream.appendChild(div);
+    while (el.terminalStream.children.length > 60) {
+      el.terminalStream.removeChild(el.terminalStream.firstChild);
+    }
+    el.terminalStream.scrollTop = el.terminalStream.scrollHeight;
+  }
+
+  function setMqttState(online, label, dotClass) {
+    el.mqttText.textContent = label;
+    el.mqttText.className = `font-label-sm text-label-sm font-bold ${online ? 'text-secondary' : 'text-tertiary'}`;
+    el.mqttDot.className = `w-2 h-2 rounded-full ${dotClass}`;
+  }
+
+  function updateSparkline(temp) {
+    tempHistory.push(temp);
+    if (tempHistory.length > 24) tempHistory.shift();
+    if (tempHistory.length < 2) return;
+
+    const minT = Math.min(...tempHistory, 20);
+    const maxT = Math.max(...tempHistory, 45);
+    const span = Math.max(5, maxT - minT);
+
+    const pts = tempHistory.map((v, idx) => {
+      const x = (idx / (tempHistory.length - 1)) * 200;
+      const y = 36 - ((v - minT) / span) * 30;
+      return `${x.toFixed(1)} ${y.toFixed(1)}`;
+    });
+
+    const d = `M ${pts.join(' L ')}`;
+    el.sparkStroke.setAttribute('d', d);
+    el.sparkFill.setAttribute('d', `${d} L 200 40 L 0 40 Z`);
   }
 
   function connectMqtt() {
     if (!config.broker) {
-      setMqttState('offline', 'MQTT: SET CREDENTIALS');
-      addLog('Broker belum diatur. Klik Settings untuk mengisi kredensial EMQX.', 'log-err');
-      el.settingsModal.showModal();
+      setMqttState(false, 'SETUP', 'bg-tertiary');
+      el.terminalBroker.textContent = 'BROKER: NOT CONFIGURED';
+      appendLog('Klik ikon Settings di kanan atas untuk mengisi broker EMQX.', 'text-tertiary-fixed-dim');
+      el.modal.showModal();
       return;
     }
 
     disconnectMqtt();
-    setMqttState('connecting', 'MQTT: CONNECTING...');
+    setMqttState(false, 'CONNECTING', 'bg-primary animate-pulse');
     const url = `wss://${config.broker}:${config.port}/mqtt`;
-    const clientId = `iris_web_${Math.floor(Math.random() * 100000)}`;
-    addLog(`Connecting to ${url}...`);
+    el.terminalBroker.textContent = `BROKER: ${config.broker}:${config.port} (WSS)`;
+    appendLog(`CON > Connecting to ${url}...`, 'text-inverse-primary');
 
     mqttClient = mqtt.connect(url, {
-      clientId,
+      clientId: `iris_web_${Math.floor(Math.random() * 100000)}`,
       username: config.username,
       password: config.password,
       clean: true,
       reconnectPeriod: 3000,
       connectTimeout: 10000,
-      will: {
-        topic: TOPICS.control,
-        payload: 'STOP',
-        qos: 1,
-        retain: false,
-      },
+      will: { topic: TOPICS.control, payload: 'STOP', qos: 1, retain: false },
     });
 
     mqttClient.on('connect', () => {
-      setMqttState('online', 'MQTT: ONLINE');
-      addLog('Connected to EMQX Broker (WSS).', 'log-rx');
+      setMqttState(true, 'ONLINE', 'bg-secondary-fixed-dim animate-pulse');
+      appendLog('CON > EMQX WSS Connected.', 'text-secondary-fixed-dim');
       mqttClient.subscribe([TOPICS.temp, TOPICS.diag], { qos: 1 });
-      publishSpeed(el.speedSlider.value, true);
+      publishPwm(el.pwmSlider.value, true);
       startPing();
     });
 
-    mqttClient.on('reconnect', () => setMqttState('connecting', 'MQTT: RECONNECTING...'));
+    mqttClient.on('reconnect', () => setMqttState(false, 'RECONNECT', 'bg-primary animate-pulse'));
     mqttClient.on('close', () => {
-      setMqttState('offline', 'MQTT: OFFLINE');
+      setMqttState(false, 'OFFLINE', 'bg-tertiary');
       stopPing();
     });
-    mqttClient.on('error', (err) => {
-      addLog(`MQTT Error: ${err.message}`, 'log-err');
-    });
+    mqttClient.on('error', (err) => appendLog(`ERR > ${err.message}`, 'text-tertiary-fixed-dim'));
 
     mqttClient.on('message', (topic, payload) => {
       const msg = payload.toString().trim();
       if (topic === TOPICS.temp) {
-        const temp = parseFloat(msg);
-        if (!Number.isNaN(temp)) {
-          el.tempValue.textContent = `${temp.toFixed(1)} °C`;
-          if (temp >= 40.0) {
-            el.tempBadge.textContent = 'HOTSPOT!';
-            el.tempBadge.className = 'badge danger';
-            el.hotspotStatus.textContent = 'Firebase Trigger: >= 40.0 °C';
+        const t = parseFloat(msg);
+        if (!Number.isNaN(t)) {
+          el.tempDisplay.textContent = t.toFixed(1);
+          updateSparkline(t);
+          if (t >= 40.0) {
+            el.tempBadge.textContent = 'HOTSPOT (>= 40°C)';
+            el.tempBadge.className = 'px-space-sm py-0.5 rounded-full bg-error-container text-tertiary font-label-sm text-label-sm font-bold';
+            el.firebaseStatus.textContent = 'TRIGGERED (>= 40°C)';
+            el.firebaseStatus.className = 'font-label-sm text-[10px] font-bold text-tertiary';
           } else {
-            el.tempBadge.textContent = 'NORMAL';
-            el.tempBadge.className = 'badge';
-            el.hotspotStatus.textContent = 'Firebase Trigger: Standby';
+            el.tempBadge.textContent = 'Normal (< 40°C)';
+            el.tempBadge.className = 'px-space-sm py-0.5 rounded-full bg-surface-container text-secondary font-label-sm text-label-sm font-bold';
+            el.firebaseStatus.textContent = 'STANDBY';
+            el.firebaseStatus.className = 'font-label-sm text-[10px] font-bold text-secondary';
           }
         }
       } else if (topic === TOPICS.diag) {
         el.diagPill.textContent = msg.replace(',', ' | ');
+        const sdMatch = msg.match(/SD:(\w+)/);
+        const rtcMatch = msg.match(/RTC:(\w+)/);
+        if (sdMatch) el.statSd.textContent = sdMatch[1];
+        if (rtcMatch) el.statRtc.textContent = rtcMatch[1];
       }
     });
   }
@@ -158,7 +198,7 @@
       mqttClient.end(true);
       mqttClient = null;
     }
-    setMqttState('offline', 'MQTT: DISCONNECTED');
+    setMqttState(false, 'OFFLINE', 'bg-tertiary');
   }
 
   function startPing() {
@@ -179,33 +219,50 @@
 
   function publishControl(cmd) {
     if (!mqttClient || !mqttClient.connected) {
-      addLog(`Cannot send ${cmd} (MQTT offline)`, 'log-err');
+      appendLog(`WARN > ${cmd} gagal (MQTT offline)`, 'text-tertiary-fixed-dim');
       return;
     }
     mqttClient.publish(TOPICS.control, cmd, { qos: cmd === 'STOP' ? 1 : 0 });
-    addLog(`TX > ${cmd}`, 'log-tx');
+    appendLog(`TX > ${TOPICS.control}: ${cmd}`, 'text-primary-fixed-dim');
   }
 
   function sendDrive(cmd) {
     if (activeDrive === cmd && cmd !== 'STOP') return;
     activeDrive = cmd;
-    el.activeDriveLabel.textContent = cmd;
-    document.querySelectorAll('.dpad-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.cmd === cmd && cmd !== 'STOP');
-    });
+    el.activeDrivePill.textContent = cmd === 'STOP' ? 'STANDBY' : cmd;
     publishControl(cmd);
   }
 
-  function publishSpeed(val, silent = false) {
+  function publishPwm(val, silent = false) {
     const pwm = Math.max(0, Math.min(255, Number(val) || 0));
-    el.speedSlider.value = pwm;
-    el.speedValue.textContent = `${pwm} / 255`;
+    el.pwmSlider.value = pwm;
+    el.pwmVal.textContent = String(pwm);
     if (mqttClient && mqttClient.connected) {
       mqttClient.publish(TOPICS.speed, String(pwm), { qos: 1, retain: true });
-      if (!silent) addLog(`TX > SPEED ${pwm}`, 'log-tx');
+      if (!silent) appendLog(`TX > ${TOPICS.speed}: ${pwm}`, 'text-primary-fixed-dim');
     }
   }
 
+  // Mode Switch: D-PAD / JOYSTICK 360
+  function switchDriveMode(mode) {
+    if (mode === 'DPAD') {
+      el.dpadContainer.classList.remove('hidden');
+      el.joystickContainer.classList.add('hidden');
+      el.btnSwitchDpad.className = 'px-space-sm py-0.5 rounded-full bg-surface-container-lowest text-primary font-label-sm text-[11px] font-bold uppercase shadow-sm transition-all cursor-pointer';
+      el.btnSwitchJoystick.className = 'px-space-sm py-0.5 rounded-full text-on-surface-variant hover:text-on-surface font-label-sm text-[11px] font-bold uppercase transition-all cursor-pointer';
+    } else {
+      el.dpadContainer.classList.add('hidden');
+      el.joystickContainer.classList.remove('hidden');
+      el.btnSwitchJoystick.className = 'px-space-sm py-0.5 rounded-full bg-surface-container-lowest text-primary font-label-sm text-[11px] font-bold uppercase shadow-sm transition-all cursor-pointer';
+      el.btnSwitchDpad.className = 'px-space-sm py-0.5 rounded-full text-on-surface-variant hover:text-on-surface font-label-sm text-[11px] font-bold uppercase transition-all cursor-pointer';
+    }
+    sendDrive('STOP');
+  }
+
+  el.btnSwitchDpad.addEventListener('click', () => switchDriveMode('DPAD'));
+  el.btnSwitchJoystick.addEventListener('click', () => switchDriveMode('JOYSTICK'));
+
+  // D-Pad pointer events
   document.querySelectorAll('.dpad-btn').forEach((btn) => {
     const cmd = btn.dataset.cmd;
     if (cmd === 'STOP') {
@@ -224,23 +281,81 @@
     btn.addEventListener('pointerleave', release);
   });
 
+  // Joystick 360 drag
+  let joyDragging = false;
+  const maxRadius = 86;
+
+  function resetJoystick() {
+    joyDragging = false;
+    el.joystickKnob.style.transform = 'translate(0px, 0px)';
+    if (activeDrive !== 'STOP') sendDrive('STOP');
+  }
+
+  function updateJoystick(clientX, clientY) {
+    const rect = el.joystickContainer.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxRadius) {
+      dx = (dx / dist) * maxRadius;
+      dy = (dy / dist) * maxRadius;
+    }
+    el.joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+
+    if (dist < 22) {
+      if (activeDrive !== 'STOP') sendDrive('STOP');
+      return;
+    }
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+    if (angle >= -135 && angle < -45) sendDrive('MAJU');
+    else if (angle >= 45 && angle < 135) sendDrive('MUNDUR');
+    else if (angle >= -45 && angle < 45) sendDrive('KANAN');
+    else sendDrive('KIRI');
+  }
+
+  el.joystickKnob.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    joyDragging = true;
+    el.joystickKnob.setPointerCapture(e.pointerId);
+  });
+  el.joystickKnob.addEventListener('pointermove', (e) => {
+    if (joyDragging) updateJoystick(e.clientX, e.clientY);
+  });
+  el.joystickKnob.addEventListener('pointerup', resetJoystick);
+  el.joystickKnob.addEventListener('pointercancel', resetJoystick);
+  document.getElementById('btn-recenter').addEventListener('click', resetJoystick);
+
+  // Servo buttons (4 deg per tap, matching robot_v2)
   document.querySelectorAll('.servo-btn').forEach((btn) => {
-    btn.addEventListener('click', () => publishControl(btn.dataset.servo));
+    btn.addEventListener('click', () => {
+      const cmd = btn.dataset.servo;
+      publishControl(cmd);
+      if (cmd === 'CAPIT_NAIK') armAngle = Math.max(10, armAngle - 4);
+      else if (cmd === 'CAPIT_TURUN') armAngle = Math.min(180, armAngle + 4);
+      else if (cmd === 'CAPIT_BUKA') gripAngle = Math.min(180, gripAngle + 4);
+      else if (cmd === 'CAPIT_TUTUP') gripAngle = Math.max(40, gripAngle - 4);
+      el.armAngleText.textContent = `${armAngle}°`;
+      el.gripperStatus.textContent = `${gripAngle}° · ${cmd.replace('CAPIT_', '')}`;
+    });
   });
 
-  el.speedSlider.addEventListener('input', (e) => {
-    el.speedValue.textContent = `${e.target.value} / 255`;
+  // PWM Slider & Presets
+  el.pwmSlider.addEventListener('input', (e) => {
+    el.pwmVal.textContent = e.target.value;
   });
-  el.speedSlider.addEventListener('change', (e) => publishSpeed(e.target.value));
-  document.querySelectorAll('[data-speed]').forEach((btn) => {
-    btn.addEventListener('click', () => publishSpeed(btn.dataset.speed));
-  });
-
-  document.getElementById('btnEstop').addEventListener('click', () => sendDrive('STOP'));
-  document.getElementById('btnClearLog').addEventListener('click', () => {
-    el.terminalLog.innerHTML = '';
+  el.pwmSlider.addEventListener('change', (e) => publishPwm(e.target.value));
+  document.querySelectorAll('.pwm-preset').forEach((btn) => {
+    btn.addEventListener('click', () => publishPwm(btn.dataset.pwm));
   });
 
+  document.getElementById('btn-estop').addEventListener('click', () => sendDrive('STOP'));
+  document.getElementById('btn-clear-terminal').addEventListener('click', () => {
+    el.terminalStream.innerHTML = '';
+  });
+
+  // Keyboard shortcuts
   const keyMap = {
     KeyW: 'MAJU', ArrowUp: 'MAJU',
     KeyS: 'MUNDUR', ArrowDown: 'MUNDUR',
@@ -255,7 +370,7 @@
   };
 
   window.addEventListener('keydown', (e) => {
-    if (el.settingsModal.open || e.repeat) return;
+    if (el.modal.open || e.repeat) return;
     if (e.code === 'Space') {
       e.preventDefault();
       sendDrive('STOP');
@@ -264,7 +379,7 @@
       sendDrive(keyMap[e.code]);
     } else if (servoKeyMap[e.code]) {
       e.preventDefault();
-      publishControl(servoKeyMap[e.code]);
+      document.querySelector(`[data-servo="${servoKeyMap[e.code]}"]`)?.click();
     }
   });
 
@@ -274,20 +389,21 @@
     }
   });
 
-  document.getElementById('btnSettings').addEventListener('click', () => {
+  // Settings Modal
+  document.getElementById('btn-settings').addEventListener('click', () => {
     el.cfgBroker.value = config.broker;
     el.cfgPort.value = config.port;
     el.cfgCamHost.value = config.camHost;
     el.cfgUser.value = config.username;
     el.cfgPass.value = config.password;
-    el.settingsModal.showModal();
+    el.modal.showModal();
   });
-  document.getElementById('btnCloseModal').addEventListener('click', () => el.settingsModal.close());
-  document.getElementById('btnDisconnect').addEventListener('click', () => {
+  document.getElementById('btn-close-modal').addEventListener('click', () => el.modal.close());
+  document.getElementById('btn-disconnect').addEventListener('click', () => {
     disconnectMqtt();
-    el.settingsModal.close();
+    el.modal.close();
   });
-  document.getElementById('settingsForm').addEventListener('submit', (e) => {
+  document.getElementById('settings-form').addEventListener('submit', (e) => {
     e.preventDefault();
     saveConfig({
       broker: el.cfgBroker.value.trim(),
@@ -296,7 +412,7 @@
       username: el.cfgUser.value.trim(),
       password: el.cfgPass.value,
     });
-    el.settingsModal.close();
+    el.modal.close();
     connectMqtt();
   });
 

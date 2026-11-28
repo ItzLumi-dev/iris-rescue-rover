@@ -1,170 +1,455 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0" name="viewport">
   <title>IRIS ESP32 Robot Remote — Web Station</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+  <style>
+    @layer base {
+      html, body { margin: 0; padding: 0; }
+      body { overscroll-behavior: none; }
+    }
+    ::-webkit-scrollbar { display: none; }
+  </style>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "secondary": "#006a6a",
+            "on-surface": "#0b1c30",
+            "on-secondary-container": "#007071",
+            "on-tertiary": "#ffffff",
+            "surface-bright": "#f8f9ff",
+            "primary": "#004cca",
+            "tertiary-fixed-dim": "#ffb3ae",
+            "on-secondary-fixed": "#002020",
+            "surface-container-high": "#dce9ff",
+            "secondary-fixed-dim": "#26dcdd",
+            "outline": "#737687",
+            "inverse-primary": "#b4c5ff",
+            "tertiary-fixed": "#ffdad7",
+            "primary-container": "#0062ff",
+            "on-primary-container": "#f3f3ff",
+            "primary-fixed": "#dbe1ff",
+            "error": "#ba1a1a",
+            "surface-tint": "#0053da",
+            "on-primary-fixed": "#00174b",
+            "on-tertiary-fixed-variant": "#930015",
+            "background": "#f8f9ff",
+            "secondary-container": "#56f9f9",
+            "surface-container-highest": "#d3e4fe",
+            "surface-container-lowest": "#ffffff",
+            "surface-variant": "#d3e4fe",
+            "on-error": "#ffffff",
+            "surface": "#f8f9ff",
+            "inverse-surface": "#213145",
+            "on-tertiary-container": "#fff1ef",
+            "on-primary-fixed-variant": "#003ea8",
+            "on-error-container": "#93000a",
+            "tertiary": "#ad1220",
+            "on-background": "#0b1c30",
+            "secondary-fixed": "#56f9f9",
+            "outline-variant": "#c2c6d9",
+            "on-primary": "#ffffff",
+            "tertiary-container": "#d13035",
+            "surface-container": "#e5eeff",
+            "primary-fixed-dim": "#b4c5ff",
+            "surface-dim": "#cbdbf5",
+            "error-container": "#ffdad6",
+            "inverse-on-surface": "#eaf1ff",
+            "on-secondary": "#ffffff",
+            "on-surface-variant": "#424656",
+            "on-tertiary-fixed": "#410004",
+            "surface-container-low": "#eff4ff",
+            "on-secondary-fixed-variant": "#004f50"
+          },
+          borderRadius: {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          spacing: {
+            "space-xl": "2rem",
+            "space-lg": "1.25rem",
+            "space-xs": "0.25rem",
+            "gutter": "1rem",
+            "margin": "1rem",
+            "gutter-lg": "1.5rem",
+            "margin-lg": "2rem",
+            "space-md": "0.75rem",
+            "space-sm": "0.5rem"
+          },
+          fontFamily: {
+            "label-md": ["JetBrains Mono"],
+            "headline-md": ["Space Grotesk"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "headline-xl-mobile": ["Space Grotesk"],
+            "headline-lg-mobile": ["Space Grotesk"],
+            "label-sm": ["JetBrains Mono"],
+            "headline-xl": ["Space Grotesk"],
+            "headline-lg": ["Space Grotesk"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "label-lg": ["JetBrains Mono"]
+          },
+          fontSize: {
+            "label-md": ["11px", {"lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "500"}],
+            "headline-md": ["20px", {"lineHeight": "26px", "fontWeight": "600"}],
+            "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "500"}],
+            "headline-xl-mobile": ["26px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700"}],
+            "headline-lg-mobile": ["22px", {"lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+            "label-sm": ["9px", {"lineHeight": "12px", "letterSpacing": "0.08em", "fontWeight": "600"}],
+            "headline-xl": ["36px", {"lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+            "headline-lg": ["28px", {"lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+            "body-sm": ["12px", {"lineHeight": "16px", "fontWeight": "400"}],
+            "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+            "label-lg": ["13px", {"lineHeight": "18px", "letterSpacing": "0.04em", "fontWeight": "600"}]
+          }
+        }
+      }
+    };
+  </script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
   <script src="app.js" defer></script>
 </head>
-<body>
-  <header class="header-bar">
-    <div class="brand">
-      <div class="brand-badge">IR</div>
-      <div>
-        <h1>IRIS ESP32 ROBOT REMOTE</h1>
-        <p class="subtitle">TACTILE MECHA-OS · WEB CONTROL STATION</p>
-      </div>
-    </div>
+<body class="bg-surface font-body-md text-on-surface antialiased selection:bg-primary selection:text-on-primary">
+  <header class="fixed top-0 left-0 right-0 h-16 z-50 bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
+    <div class="h-16 w-full px-gutter-lg flex items-center justify-between gap-gutter">
+      <div class="flex items-center gap-space-md overflow-x-auto">
+        <div class="flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-lowest shadow-[0_2px_4px_rgba(15,23,42,0.04)] shrink-0">
+          <span class="w-2 h-2 rounded-full bg-tertiary" id="mqtt-dot"></span>
+          <span class="font-label-sm text-label-sm text-on-surface uppercase">MQTT</span>
+          <span class="font-label-sm text-label-sm text-tertiary font-bold" id="mqtt-status-text">OFFLINE</span>
+        </div>
 
-    <div class="header-actions">
-      <div class="status-pill" id="mqttPill">
-        <span class="dot offline" id="mqttDot"></span>
-        <span id="mqttText">MQTT: DISCONNECTED</span>
+        <div class="hidden sm:flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-lowest shadow-[0_2px_4px_rgba(15,23,42,0.04)] shrink-0">
+          <span class="material-symbols-outlined text-[14px] text-primary">memory</span>
+          <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">DIAG:</span>
+          <span class="font-label-sm text-label-sm text-on-surface font-bold" id="diag-pill">SD:-- | RTC:--</span>
+        </div>
+
+        <div class="hidden lg:flex items-center gap-space-xs px-space-md py-space-xs rounded-full bg-surface-container-lowest shadow-[0_2px_4px_rgba(15,23,42,0.04)] shrink-0">
+          <span class="w-2 h-2 rounded-full bg-tertiary animate-ping"></span>
+          <span class="font-label-sm text-label-sm text-on-surface-variant">/LOG_0042.CSV</span>
+          <span class="font-label-sm text-label-sm text-tertiary font-bold">[REC]</span>
+        </div>
       </div>
-      <div class="status-pill mono" id="diagPill">SD:-- | RTC:--</div>
-      <a class="btn btn-cam" id="btnOpenCam" href="http://iriscam.local" target="_blank" rel="noopener noreferrer">
-        OPEN CAM WEB ↗
-      </a>
-      <button type="button" class="btn btn-estop" id="btnEstop" title="Stop Motor (Space)">E-STOP</button>
-      <button type="button" class="btn btn-ghost" id="btnSettings">Settings</button>
+
+      <div class="flex items-center gap-space-md shrink-0">
+        <a id="btn-open-cam" href="http://iriscam.local" target="_blank" rel="noopener noreferrer"
+           class="hidden sm:flex items-center gap-space-xs h-10 px-space-md rounded-full bg-surface-container-lowest border border-secondary/30 text-secondary hover:bg-surface-container shadow-[0_2px_4px_rgba(15,23,42,0.04)] transition-all font-label-md text-[11px] font-bold uppercase">
+          <span class="material-symbols-outlined text-[18px]">videocam</span>
+          <span>BUKA CAM WEB</span>
+        </a>
+
+        <button id="btn-estop" class="flex items-center gap-space-xs h-10 px-space-lg rounded-full bg-tertiary-container text-on-tertiary-container shadow-[0_3px_0_#930015] active:shadow-none active:translate-y-[2px] transition-all cursor-pointer font-bold" type="button" title="Stop Motor (Space)">
+          <span class="material-symbols-outlined text-[18px]">warning</span>
+          <span class="font-label-lg text-label-lg uppercase tracking-wider">E-STOP</span>
+        </button>
+
+        <button id="btn-settings" class="w-9 h-9 rounded-full bg-primary hover:bg-primary-container text-on-primary flex items-center justify-center transition-colors shadow-sm cursor-pointer" title="MQTT &amp; Cam Settings" type="button">
+          <span class="material-symbols-outlined text-[20px]">settings</span>
+        </button>
+      </div>
     </div>
   </header>
 
-  <main class="cockpit-grid">
-    <!-- Left Column: Drive Control & Speed -->
-    <section class="chassis-card drive-card">
-      <div class="card-head">
-        <h2>DRIVE CONTROL</h2>
-        <span class="chip mono" id="activeDriveLabel">STOP</span>
-      </div>
+  <main class="relative pt-16 pb-12 w-full bg-surface min-h-screen">
+    <div class="flex flex-col w-full">
+      <div class="px-gutter-lg py-space-md flex flex-col gap-space-lg">
+        <!-- MAIN DUAL-THUMB COCKPIT GRID (BALANCED 3-COLUMN LAYOUT) -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
 
-      <div class="dpad" role="group" aria-label="Rover Drive Pad">
-        <button type="button" class="dpad-btn up" data-cmd="MAJU" aria-label="Maju">▲<span>MAJU</span></button>
-        <button type="button" class="dpad-btn left" data-cmd="KIRI" aria-label="Kiri">◀<span>KIRI</span></button>
-        <button type="button" class="dpad-btn center" data-cmd="STOP" aria-label="Stop">■<span>STOP</span></button>
-        <button type="button" class="dpad-btn right" data-cmd="KANAN" aria-label="Kanan">▶<span>KANAN</span></button>
-        <button type="button" class="dpad-btn down" data-cmd="MUNDUR" aria-label="Mundur">▼<span>MUNDUR</span></button>
-      </div>
+          <!-- 1. LEFT THUMB ZONE: DRIVE NAVIGATION -->
+          <div class="xl:col-span-3 flex flex-col gap-space-md">
+            <div class="p-space-lg rounded-2xl bg-surface-container-lowest shadow-[0_4px_16px_rgba(15,23,42,0.05)] flex flex-col gap-space-md items-center">
+              <div class="w-full flex items-center justify-between">
+                <div class="flex items-center gap-space-xs">
+                  <span class="material-symbols-outlined text-primary text-[22px]">sports_esports</span>
+                  <span class="font-label-md text-label-md text-on-surface uppercase font-bold tracking-wider">KONTROL PENGGERAK</span>
+                </div>
+                <div class="p-0.5 rounded-full bg-surface-container flex items-center gap-0.5">
+                  <button type="button" id="btn-switch-dpad" class="px-space-sm py-0.5 rounded-full bg-surface-container-lowest text-primary font-label-sm text-[11px] font-bold uppercase shadow-sm transition-all cursor-pointer">D-PAD</button>
+                  <button type="button" id="btn-switch-joystick" class="px-space-sm py-0.5 rounded-full text-on-surface-variant hover:text-on-surface font-label-sm text-[11px] font-bold uppercase transition-all cursor-pointer">JOYSTICK 360°</button>
+                </div>
+              </div>
 
-      <div class="speed-section">
-        <div class="speed-head">
-          <label for="speedSlider">MOTOR PWM SPEED</label>
-          <span class="mono speed-readout" id="speedValue">180 / 255</span>
-        </div>
-        <input type="range" id="speedSlider" min="0" max="255" value="180">
-        <div class="speed-presets">
-          <button type="button" class="btn btn-tactile" data-speed="110">LOW (110)</button>
-          <button type="button" class="btn btn-tactile" data-speed="180">MED (180)</button>
-          <button type="button" class="btn btn-tactile" data-speed="255">MAX (255)</button>
-        </div>
-      </div>
+              <!-- D-PAD VIEW -->
+              <div id="dpad-container" class="relative w-64 h-64 my-2 flex items-center justify-center transition-opacity duration-200 select-none touch-none">
+                <button type="button" data-cmd="MAJU" class="dpad-btn absolute top-0 left-1/2 -translate-x-1/2 w-20 h-20 rounded-2xl bg-surface-container-lowest border-2 border-primary/20 hover:border-primary active:scale-95 shadow-[0_3px_0_#CBD5E1,0_4px_8px_rgba(15,23,42,0.06)] flex flex-col items-center justify-center text-primary cursor-pointer transition-all">
+                  <span class="material-symbols-outlined text-[36px]">keyboard_arrow_up</span>
+                  <span class="font-label-md text-[11px] font-bold uppercase -mt-1">MAJU</span>
+                </button>
+                <button type="button" data-cmd="MUNDUR" class="dpad-btn absolute bottom-0 left-1/2 -translate-x-1/2 w-20 h-20 rounded-2xl bg-surface-container-lowest border-2 border-primary/20 hover:border-primary active:scale-95 shadow-[0_3px_0_#CBD5E1,0_4px_8px_rgba(15,23,42,0.06)] flex flex-col items-center justify-center text-primary cursor-pointer transition-all">
+                  <span class="font-label-md text-[11px] font-bold uppercase -mb-1">MUNDUR</span>
+                  <span class="material-symbols-outlined text-[36px]">keyboard_arrow_down</span>
+                </button>
+                <button type="button" data-cmd="KIRI" class="dpad-btn absolute left-0 top-1/2 -translate-y-1/2 w-20 h-20 rounded-2xl bg-surface-container-lowest border-2 border-primary/20 hover:border-primary active:scale-95 shadow-[0_3px_0_#CBD5E1,0_4px_8px_rgba(15,23,42,0.06)] flex flex-col items-center justify-center text-primary cursor-pointer transition-all">
+                  <span class="material-symbols-outlined text-[36px]">keyboard_arrow_left</span>
+                  <span class="font-label-md text-[11px] font-bold uppercase -mt-1">KIRI</span>
+                </button>
+                <button type="button" data-cmd="KANAN" class="dpad-btn absolute right-0 top-1/2 -translate-y-1/2 w-20 h-20 rounded-2xl bg-surface-container-lowest border-2 border-primary/20 hover:border-primary active:scale-95 shadow-[0_3px_0_#CBD5E1,0_4px_8px_rgba(15,23,42,0.06)] flex flex-col items-center justify-center text-primary cursor-pointer transition-all">
+                  <span class="material-symbols-outlined text-[36px]">keyboard_arrow_right</span>
+                  <span class="font-label-md text-[11px] font-bold uppercase -mt-1">KANAN</span>
+                </button>
+                <button type="button" data-cmd="STOP" class="dpad-btn w-16 h-16 rounded-full bg-tertiary text-on-tertiary hover:bg-tertiary-container shadow-[0_3px_0_#930015] active:scale-90 flex flex-col items-center justify-center cursor-pointer transition-all z-10">
+                  <span class="material-symbols-outlined text-[24px]">stop</span>
+                  <span class="font-label-sm text-[9px] font-bold tracking-wider uppercase">STOP</span>
+                </button>
+              </div>
 
-      <div class="kbd-hint mono">Keyboard: WASD / Arrows · Space = STOP</div>
-    </section>
+              <!-- JOYSTICK 360 VIEW -->
+              <div id="joystick-container" class="hidden relative w-64 h-64 my-2 flex items-center justify-center select-none touch-none">
+                <div class="absolute inset-0 rounded-full border-2 border-primary/25 bg-surface-container-low shadow-[inset_0_2px_8px_rgba(0,0,0,0.06)] flex items-center justify-center overflow-hidden">
+                  <div class="absolute w-44 h-44 rounded-full border border-primary/15"></div>
+                  <div class="absolute w-28 h-28 rounded-full border border-dashed border-primary/25"></div>
+                  <div class="absolute w-full h-[1px] bg-primary/20"></div>
+                  <div class="absolute h-full w-[1px] bg-primary/20"></div>
+                  <span class="absolute top-1 text-[10px] font-mono font-bold text-primary/70 uppercase">0° / MAJU</span>
+                  <span class="absolute bottom-1 text-[10px] font-mono font-bold text-primary/70 uppercase">180° / MUNDUR</span>
+                  <span class="absolute left-1 text-[10px] font-mono font-bold text-primary/70 uppercase">270°</span>
+                  <span class="absolute right-1 text-[10px] font-mono font-bold text-primary/70 uppercase">90°</span>
+                </div>
+                <div id="joystick-knob" class="absolute w-20 h-20 rounded-full bg-surface-container-lowest border-2 border-primary text-primary shadow-[0_4px_12px_rgba(0,76,202,0.18),0_2px_4px_rgba(15,23,42,0.12)] flex items-center justify-center cursor-grab active:cursor-grabbing z-20" style="transform: translate(0px, 0px);">
+                  <div class="w-14 h-14 rounded-full border border-primary/25 bg-surface-container/70 flex items-center justify-center">
+                    <div class="w-9 h-9 rounded-full bg-primary/10 border border-primary/40 flex items-center justify-center">
+                      <span class="material-symbols-outlined text-[20px] text-primary">radio_button_checked</span>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" id="btn-recenter" title="Kembalikan ke Pusat" class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md bg-surface-container-lowest/90 border border-surface-container text-on-surface-variant hover:text-primary font-label-sm text-[9px] font-mono cursor-pointer z-30 shadow-xs">RECENTER</button>
+              </div>
 
-    <!-- Center Column: Thermal Telemetry & Inverse MQTT Terminal -->
-    <section class="center-col">
-      <div class="chassis-card thermal-card">
-        <div class="card-head">
-          <h2>MLX90614 THERMAL SENSOR</h2>
-          <span class="badge" id="tempBadge">NORMAL</span>
-        </div>
-        <div class="thermal-body">
-          <div class="temp-value" id="tempValue">--.- °C</div>
-          <div class="thermal-meta">
-            <div>Hotspot Limit: <span class="mono">40.0 °C</span></div>
-            <div id="hotspotStatus">Firebase Trigger: Standby</div>
+              <div class="w-full p-space-sm rounded-xl bg-surface-container-low flex items-center justify-between">
+                <span class="font-label-sm text-[10px] uppercase text-on-surface-variant font-bold">STATUS ARAH:</span>
+                <span class="px-space-md py-1 rounded-full bg-surface-container-lowest text-primary font-label-md text-[11px] font-bold uppercase shadow-sm" id="active-drive-pill">STANDBY</span>
+              </div>
+            </div>
           </div>
+
+          <!-- 2. CENTER COMMAND & TELEMETRY HUB -->
+          <div class="xl:col-span-6 flex flex-col gap-space-lg">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+              <!-- Card A: Temperature Telemetry Card -->
+              <div class="p-space-lg rounded-2xl bg-surface-container-lowest shadow-[0_4px_16px_rgba(15,23,42,0.05)] flex flex-col justify-between relative overflow-hidden">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-space-xs">
+                    <span class="material-symbols-outlined text-primary text-[20px]">device_thermostat</span>
+                    <span class="font-label-md text-label-md text-on-surface uppercase font-bold">MLX90614 IR</span>
+                  </div>
+                  <span class="px-space-sm py-0.5 rounded-full bg-surface-container text-secondary font-label-sm text-label-sm font-bold" id="temp-badge">Normal (&lt; 40°C)</span>
+                </div>
+
+                <div class="my-space-md flex items-baseline justify-between">
+                  <div>
+                    <span class="font-headline-xl text-headline-xl text-on-surface font-bold tracking-tight" id="temp-display">--.-</span>
+                    <span class="font-headline-md text-headline-md text-primary font-bold">°C</span>
+                  </div>
+                  <div class="flex flex-col items-end">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">THRESHOLD</span>
+                    <span class="font-label-md text-label-md text-tertiary font-bold">Limit 40.0°C</span>
+                  </div>
+                </div>
+
+                <div class="h-10 w-full mb-space-sm">
+                  <svg class="w-full h-full text-primary" fill="none" preserveAspectRatio="none" viewBox="0 0 200 40">
+                    <path id="sparkline-stroke" d="M 0 32 L 200 32" stroke="currentColor" stroke-linecap="round" stroke-width="2.5"></path>
+                    <path id="sparkline-fill" d="M 0 32 L 200 32 L 200 40 L 0 40 Z" fill="currentColor" fill-opacity="0.08"></path>
+                  </svg>
+                </div>
+
+                <div class="w-full px-space-sm py-space-xs rounded-xl bg-surface-container-low flex items-center justify-between">
+                  <span class="font-label-sm text-[10px] uppercase text-on-surface-variant font-bold">FIREBASE HOTSPOT:</span>
+                  <span class="font-label-sm text-[10px] font-bold text-secondary" id="firebase-status">STANDBY</span>
+                </div>
+              </div>
+
+              <!-- Card B: Kecepatan Motor (PWM) Thumb-Slider Card -->
+              <div class="p-space-lg rounded-2xl bg-surface-container-lowest shadow-[0_4px_16px_rgba(15,23,42,0.05)] flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-space-xs">
+                    <span class="material-symbols-outlined text-primary text-[20px]">speed</span>
+                    <span class="font-label-md text-label-md text-on-surface uppercase font-bold">KECEPATAN MOTOR (PWM)</span>
+                  </div>
+                  <div class="flex items-center gap-space-xs">
+                    <span class="font-headline-md text-headline-md text-primary font-bold" id="pwm-val">180</span>
+                    <span class="font-label-sm text-label-sm text-on-surface-variant font-bold">/ 255 PWM</span>
+                  </div>
+                </div>
+
+                <div class="my-space-md flex flex-col gap-space-xs">
+                  <div class="relative flex items-center h-8">
+                    <input class="w-full h-3 bg-surface-container-high rounded-full appearance-none cursor-pointer accent-primary focus:outline-none" id="pwm-slider" max="255" min="0" type="range" value="180">
+                  </div>
+                  <div class="flex justify-between px-1 text-on-surface-variant font-label-sm text-label-sm">
+                    <span>0 (0%)</span>
+                    <span>64 (25%)</span>
+                    <span>128 (50%)</span>
+                    <span>192 (75%)</span>
+                    <span>255 (MAX)</span>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-space-xs">
+                  <button type="button" data-pwm="64" class="pwm-preset py-space-xs rounded-lg bg-surface-container text-on-surface hover:bg-primary hover:text-on-primary transition-colors font-label-md text-label-md font-bold text-center cursor-pointer">25%</button>
+                  <button type="button" data-pwm="128" class="pwm-preset py-space-xs rounded-lg bg-surface-container text-on-surface hover:bg-primary hover:text-on-primary transition-colors font-label-md text-label-md font-bold text-center cursor-pointer">50%</button>
+                  <button type="button" data-pwm="192" class="pwm-preset py-space-xs rounded-lg bg-surface-container-high text-primary hover:bg-primary hover:text-on-primary transition-colors font-label-md text-label-md font-bold text-center cursor-pointer">75%</button>
+                  <button type="button" data-pwm="255" class="pwm-preset py-space-xs rounded-lg bg-surface-container text-on-surface hover:bg-primary hover:text-on-primary transition-colors font-label-md text-label-md font-bold text-center cursor-pointer">MAX</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- BOTTOM HUD: LIVE MQTT & MICROSD TERMINAL -->
+            <div class="p-space-lg rounded-2xl bg-surface-container-lowest shadow-[0_4px_16px_rgba(15,23,42,0.05)] flex flex-col gap-space-sm">
+              <div class="flex items-center justify-between border-b pb-space-sm border-surface-container">
+                <div class="flex items-center gap-space-sm">
+                  <span class="w-2.5 h-2.5 rounded-full bg-secondary-fixed-dim animate-pulse"></span>
+                  <span class="font-label-md text-label-md text-on-surface uppercase font-bold">TERMINAL LOG MQTT &amp; MICROSD</span>
+                </div>
+                <div class="flex items-center gap-space-md">
+                  <div class="flex items-center gap-space-xs px-space-sm py-0.5 rounded-full bg-surface-container text-on-surface">
+                    <span class="material-symbols-outlined text-[14px] text-tertiary animate-pulse">radio_button_checked</span>
+                    <span class="font-label-sm text-label-sm uppercase font-bold text-tertiary">/LOG_0042.CSV</span>
+                    <span class="font-label-sm text-label-sm text-secondary font-bold">[REC]</span>
+                  </div>
+                  <button type="button" id="btn-clear-terminal" class="text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm uppercase transition-colors cursor-pointer">CLEAR</button>
+                </div>
+              </div>
+
+              <div class="p-space-md rounded-xl bg-inverse-surface text-inverse-on-surface font-label-sm text-label-sm flex flex-col gap-space-xs overflow-hidden shadow-[inset_0_2px_8px_rgba(0,0,0,0.4)]">
+                <div class="flex items-center justify-between pb-1 border-b border-inverse-surface/40 text-inverse-on-surface/60">
+                  <span id="terminal-broker-label">BROKER: NOT CONFIGURED</span>
+                  <span>PROTOCOL: WSS 8084</span>
+                </div>
+                <div class="h-44 overflow-y-auto flex flex-col gap-1 pr-1 font-mono text-label-md" id="terminal-stream"></div>
+                <div class="pt-2 border-t border-inverse-surface/40 flex items-center justify-between">
+                  <div class="flex items-center gap-space-xs text-inverse-primary font-bold">
+                    <span>&gt; iris_web:</span>
+                    <span class="animate-pulse">_</span>
+                  </div>
+                  <span class="text-inverse-on-surface/50 text-[10px]">KEY: WASD / ARROWS · SPACE = STOP</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-space-sm pt-space-xs text-center">
+                <div class="p-space-xs rounded-lg bg-surface-container-low flex flex-col">
+                  <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">SD CARD:</span>
+                  <span class="font-label-md text-label-md text-on-surface font-bold" id="stat-sd">--</span>
+                </div>
+                <div class="p-space-xs rounded-lg bg-surface-container-low flex flex-col">
+                  <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">RTC DS3231:</span>
+                  <span class="font-label-md text-label-md text-primary font-bold" id="stat-rtc">--</span>
+                </div>
+                <div class="p-space-xs rounded-lg bg-surface-container-low flex flex-col">
+                  <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">CAM WEB:</span>
+                  <a id="link-cam-mini" href="http://iriscam.local" target="_blank" rel="noopener noreferrer" class="font-label-md text-label-md text-secondary font-bold hover:underline">iriscam.local ↗</a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. RIGHT THUMB ZONE: ACTUATOR / GRIPPER CLUSTER -->
+          <div class="xl:col-span-3 flex flex-col gap-space-md">
+            <div class="p-space-lg rounded-2xl bg-surface-container-lowest shadow-[0_4px_16px_rgba(15,23,42,0.05)] flex flex-col gap-space-lg">
+              <div class="flex items-center justify-between border-b border-surface-container pb-space-sm">
+                <div class="flex items-center gap-space-xs">
+                  <span class="material-symbols-outlined text-primary text-[22px]">precision_manufacturing</span>
+                  <span class="font-label-md text-label-md text-on-surface uppercase font-bold tracking-wider">KONTROL LENGAN &amp; CAPIT</span>
+                </div>
+                <span class="px-space-sm py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-[10px] font-bold uppercase">4° / TAP</span>
+              </div>
+
+              <div class="flex flex-col gap-space-sm">
+                <div class="flex items-center justify-between text-on-surface">
+                  <span class="font-label-md text-[12px] font-bold uppercase text-on-surface flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[18px] text-primary">vertical_align_center</span> LENGAN ROBOT
+                  </span>
+                  <span class="font-label-sm text-[11px] text-secondary font-bold font-mono" id="arm-angle-text">180°</span>
+                </div>
+                <div class="grid grid-cols-2 gap-space-sm">
+                  <button type="button" data-servo="CAPIT_NAIK" class="servo-btn h-24 rounded-2xl bg-surface-container-lowest border-2 border-primary/20 hover:border-primary active:scale-95 shadow-[0_3px_0_#CBD5E1,0_4px_8px_rgba(15,23,42,0.06)] flex flex-col items-center justify-center gap-1 text-primary cursor-pointer transition-all">
+                    <span class="material-symbols-outlined text-[32px]">arrow_upward</span>
+                    <span class="font-label-md text-[13px] font-bold uppercase">NAIK</span>
+                  </button>
+                  <button type="button" data-servo="CAPIT_TURUN" class="servo-btn h-24 rounded-2xl bg-surface-container-lowest border-2 border-primary/20 hover:border-primary active:scale-95 shadow-[0_3px_0_#CBD5E1,0_4px_8px_rgba(15,23,42,0.06)] flex flex-col items-center justify-center gap-1 text-primary cursor-pointer transition-all">
+                    <span class="material-symbols-outlined text-[32px]">arrow_downward</span>
+                    <span class="font-label-md text-[13px] font-bold uppercase">TURUN</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-space-sm">
+                <div class="flex items-center justify-between text-on-surface">
+                  <span class="font-label-md text-[12px] font-bold uppercase text-on-surface flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[18px] text-secondary">front_hand</span> CAPIT ROBOT
+                  </span>
+                  <span class="font-label-sm text-[11px] text-secondary font-bold uppercase" id="label-gripper-status">180° · SIAP</span>
+                </div>
+                <div class="grid grid-cols-2 gap-space-sm">
+                  <button type="button" data-servo="CAPIT_BUKA" class="servo-btn h-24 rounded-2xl bg-surface-container-lowest border-2 border-secondary/20 hover:border-secondary active:scale-95 shadow-[0_3px_0_#CBD5E1,0_4px_8px_rgba(15,23,42,0.06)] flex flex-col items-center justify-center gap-1 text-secondary cursor-pointer transition-all">
+                    <span class="material-symbols-outlined text-[32px]">open_in_full</span>
+                    <span class="font-label-md text-[13px] font-bold uppercase">BUKA</span>
+                  </button>
+                  <button type="button" data-servo="CAPIT_TUTUP" class="servo-btn h-24 rounded-2xl bg-surface-container-lowest border-2 border-tertiary/20 hover:border-tertiary active:scale-95 shadow-[0_3px_0_#CBD5E1,0_4px_8px_rgba(15,23,42,0.06)] flex flex-col items-center justify-center gap-1 text-tertiary cursor-pointer transition-all">
+                    <span class="material-symbols-outlined text-[32px]">close_fullscreen</span>
+                    <span class="font-label-md text-[13px] font-bold uppercase">JEPIT</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
-
-      <div class="chassis-card terminal-card">
-        <div class="card-head">
-          <h2>MQTT TELEMETRY TERMINAL</h2>
-          <button type="button" class="btn-link" id="btnClearLog">Clear</button>
-        </div>
-        <div class="terminal mono" id="terminalLog" aria-live="polite"></div>
-      </div>
-    </section>
-
-    <!-- Right Column: Arm & Gripper Actuators -->
-    <section class="chassis-card actuator-card">
-      <div class="card-head">
-        <h2>ARM &amp; GRIPPER</h2>
-        <span class="chip mono">4° / TAP</span>
-      </div>
-
-      <div class="actuator-group">
-        <div class="group-label">LENGAN (ARM SERVO)</div>
-        <div class="actuator-row">
-          <button type="button" class="btn btn-tactile servo-btn" data-servo="CAPIT_NAIK">▲ NAIK (Q)</button>
-          <button type="button" class="btn btn-tactile servo-btn" data-servo="CAPIT_TURUN">▼ TURUN (E)</button>
-        </div>
-      </div>
-
-      <div class="actuator-group">
-        <div class="group-label">CAPIT (GRIPPER SERVO)</div>
-        <div class="actuator-row">
-          <button type="button" class="btn btn-tactile servo-btn" data-servo="CAPIT_BUKA">◀ BUKA (Z)</button>
-          <button type="button" class="btn btn-tactile servo-btn" data-servo="CAPIT_TUTUP">▶ TUTUP (C)</button>
-        </div>
-      </div>
-
-      <div class="cam-note-box">
-        <div class="group-label">ESP32-CAM FPV (TERPISAH)</div>
-        <p class="cam-note-text">Stream kamera berjalan terpisah di web ESP32-CAM untuk latensi minimal.</p>
-        <a class="btn btn-tactile btn-full" id="btnOpenCamCard" href="http://iriscam.local" target="_blank" rel="noopener noreferrer">
-          Buka Web Kamera (<span class="mono" id="camHostText">iriscam.local</span>) ↗
-        </a>
-      </div>
-    </section>
+    </div>
   </main>
 
-  <footer class="footer-bar">
-    <span>GARUDA OPERATION: <strong>IRIS ROBOT</strong></span>
-    <span class="mono">MQTTS / WSS 8084 · CHASSIS READY</span>
-  </footer>
-
   <!-- Settings Modal -->
-  <dialog class="modal" id="settingsModal">
-    <form method="dialog" id="settingsForm" class="modal-card">
-      <div class="modal-head">
-        <h3>Connection Settings</h3>
-        <button type="button" class="btn-link" id="btnCloseModal">✕</button>
+  <dialog id="settings-modal" class="m-auto rounded-2xl bg-surface-container-lowest text-on-surface border border-outline-variant/40 shadow-2xl p-0 max-w-md w-[92vw] backdrop:bg-on-surface/50">
+    <form id="settings-form" method="dialog" class="p-space-lg flex flex-col gap-space-md">
+      <div class="flex items-center justify-between border-b border-surface-container pb-space-sm">
+        <h3 class="font-headline-md text-[18px] font-bold text-on-surface">Connection Settings</h3>
+        <button type="button" id="btn-close-modal" class="text-on-surface-variant hover:text-on-surface cursor-pointer font-bold">✕</button>
       </div>
-      <p class="modal-note">Kredensial disimpan lokal di browser (<code>localStorage</code>) dan tidak ikut tersimpan di repository.</p>
+      <p class="text-body-sm text-on-surface-variant">Kredensial disimpan lokal di browser (<code>localStorage</code>) dan tidak ikut tersimpan di repository.</p>
 
-      <label class="field">
-        <span>EMQX Broker Host</span>
-        <input type="text" id="cfgBroker" placeholder="example.emqxsl.com" required>
-      </label>
-      <div class="field-row">
-        <label class="field">
-          <span>WSS Port</span>
-          <input type="number" id="cfgPort" value="8084" required>
-        </label>
-        <label class="field">
-          <span>ESP32-CAM Web Host</span>
-          <input type="text" id="cfgCamHost" placeholder="iriscam.local" required>
-        </label>
-      </div>
-      <label class="field">
-        <span>MQTT Username</span>
-        <input type="text" id="cfgUser" autocomplete="username">
-      </label>
-      <label class="field">
-        <span>MQTT Password</span>
-        <input type="password" id="cfgPass" autocomplete="current-password">
+      <label class="flex flex-col gap-1 text-label-md font-bold text-on-surface-variant">
+        <span>EMQX BROKER HOST</span>
+        <input type="text" id="cfg-broker" placeholder="example.emqxsl.com" required class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-body-md text-on-surface">
       </label>
 
-      <div class="modal-actions">
-        <button type="button" class="btn btn-ghost" id="btnDisconnect">Disconnect</button>
-        <button type="submit" class="btn btn-primary">Save &amp; Connect</button>
+      <div class="grid grid-cols-3 gap-space-sm">
+        <label class="flex flex-col gap-1 text-label-md font-bold text-on-surface-variant">
+          <span>WSS PORT</span>
+          <input type="number" id="cfg-port" value="8084" required class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-body-md text-on-surface">
+        </label>
+        <label class="col-span-2 flex flex-col gap-1 text-label-md font-bold text-on-surface-variant">
+          <span>ESP32-CAM HOST (TERPISAH)</span>
+          <input type="text" id="cfg-cam-host" placeholder="iriscam.local" required class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-body-md text-on-surface">
+        </label>
+      </div>
+
+      <label class="flex flex-col gap-1 text-label-md font-bold text-on-surface-variant">
+        <span>MQTT USERNAME</span>
+        <input type="text" id="cfg-user" autocomplete="username" class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-body-md text-on-surface">
+      </label>
+
+      <label class="flex flex-col gap-1 text-label-md font-bold text-on-surface-variant">
+        <span>MQTT PASSWORD</span>
+        <input type="password" id="cfg-pass" autocomplete="current-password" class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-body-md text-on-surface">
+      </label>
+
+      <div class="flex justify-end gap-space-sm pt-2">
+        <button type="button" id="btn-disconnect" class="px-space-md py-space-sm rounded-xl bg-surface-container text-on-surface font-label-md font-bold cursor-pointer">DISCONNECT</button>
+        <button type="submit" class="px-space-lg py-space-sm rounded-xl bg-primary text-on-primary font-label-md font-bold cursor-pointer">SAVE &amp; CONNECT</button>
       </div>
     </form>
   </dialog>
