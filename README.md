@@ -110,3 +110,9 @@ To enable automated APK builds on push, configure the following **Repository Sec
 - `MQTT_BROKER`
 - `MQTT_USER`
 - `MQTT_PASS`
+
+---
+
+## License
+Copyright © 2026 **ItzLumi-dev**.  
+Licensed under the [Apache License, Version 2.0](LICENSE).
