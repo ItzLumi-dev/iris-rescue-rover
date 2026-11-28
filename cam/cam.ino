@@ -5,9 +5,7 @@
 #include "esp_http_server.h"
 #include "lwip/sockets.h"
 
-// =======================================================
 // 1. PENGATURAN WI-FI & LINK DOMAIN LOKAL (mDNS)
-// =======================================================
 #include "secrets.h"
 
 // Nama link lokal (cukup buka: http://iriscam.local di browser)
@@ -21,9 +19,7 @@ IPAddress gateway(192, 168, 1, 1);
 IPAddress subnet(255, 255, 255, 0);
 */
 
-// =======================================================
 // 2. PIN MAPPING BOARD ESP32-CAM AI-THINKER
-// =======================================================
 #define CAM_PIN_PWDN 32
 #define CAM_PIN_RESET -1
 #define CAM_PIN_XCLK 0
@@ -59,9 +55,7 @@ struct in6_addr activeClientAddr;
 bool hasActiveClient = false;
 unsigned long lastClientSeenMs = 0;
 
-// =======================================================
 // 3. HALAMAN WEB MINIMALIS UNTUK HP LANDSCAPE
-// =======================================================
 static const char FPV_PAGE[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html lang="id">
@@ -473,9 +467,7 @@ static const char FPV_PAGE[] PROGMEM = R"rawliteral(
 </html>
 )rawliteral";
 
-// =======================================================
 // 4. OPTIMASI SOCKET TCP (LOW LATENCY & TIMEOUT CEPAT)
-// =======================================================
 static esp_err_t onSocketOpen(httpd_handle_t hd, int sockfd) {
   int nodelay = 1;
   setsockopt(sockfd, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
@@ -487,9 +479,7 @@ static esp_err_t onSocketOpen(httpd_handle_t hd, int sockfd) {
   return ESP_OK;
 }
 
-// =======================================================
 // 5. KUNCI 1 HP & HANDLER VIDEO (PORT 81)
-// =======================================================
 static bool isAuthorizedClient(httpd_req_t *req) {
   int sockfd = httpd_req_to_sockfd(req);
   if (sockfd < 0) return false;
@@ -720,9 +710,7 @@ static esp_err_t videoStreamHandler(httpd_req_t *req) {
   return res;
 }
 
-// =======================================================
 // 6. HANDLER HALAMAN WEB & KONTROL KAMERA (PORT 80)
-// =======================================================
 static esp_err_t indexHandler(httpd_req_t *req) {
   httpd_resp_set_type(req, "text/html");
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
@@ -833,9 +821,7 @@ void startServers() {
   }
 }
 
-// =======================================================
 // 7. HELPER WI-FI & mDNS (SISTEM LINK TANPA IP)
-// =======================================================
 void setStatusLed(bool on) {
   digitalWrite(STATUS_LED_PIN, on ? LOW : HIGH);
 }
@@ -898,9 +884,7 @@ void connectWiFiInitial() {
   setStatusLed(true);
 }
 
-// =======================================================
 // 8. SETUP & LOOP
-// =======================================================
 void setup() {
   Serial.begin(115200);
   Serial.println("\nMemulai Iris Robot ESP32-CAM...");

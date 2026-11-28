@@ -1,20 +1,17 @@
-/*
- * ============================================================================
- *  IRIS ESP32 ROBOT REMOTE - FIRMWARE ARDUINO IDE (MLX90614 + FIREBASE) [v2]
- * ============================================================================
- *  Topik Subscribe:
- *    garuda/iot_iris_ab5c9/kendali        (MAJU, MUNDUR, KIRI, KANAN, STOP,
- *                                          CAPIT_NAIK, CAPIT_TURUN, CAPIT_BUKA,
- *                                          CAPIT_TUTUP, PING)
- *    garuda/iot_iris_ab5c9/kendali/speed  ("0" .. "255")
- *  Topik Publish:
- *    garuda/iot_iris_ab5c9/sensor/suhu    (mis. "32.5")
- *    garuda/iot_iris_ab5c9/status/diag    (mis. "SD:OK,RTC:OK")
+/**
+ * @file robot_v2.ino
+ * @brief IRIS ESP32 Robot Controller Firmware (L298N, 2-DOF Servo, MLX90614, RTC, SD, OLED, Firebase).
  *
- *  Library: PubSubClient, ESP32Servo, Adafruit MLX90614, RTClib,
- *           Adafruit SSD1306, Adafruit GFX Library
- *  Kompatibel ESP32 Board Core v2.x dan v3.x
- * ============================================================================
+ * MQTT Subscribe Topics:
+ *   - garuda/iot_iris_ab5c9/kendali       : MAJU, MUNDUR, KIRI, KANAN, STOP, CAPIT_NAIK, CAPIT_TURUN, CAPIT_BUKA, CAPIT_TUTUP, PING
+ *   - garuda/iot_iris_ab5c9/kendali/speed : PWM duty cycle ("0" .. "255")
+ *
+ * MQTT Publish Topics:
+ *   - garuda/iot_iris_ab5c9/sensor/suhu   : Object temperature in Celsius (e.g. "32.5")
+ *   - garuda/iot_iris_ab5c9/status/diag   : Hardware diagnostics (e.g. "SD:OK,RTC:OK")
+ *
+ * Dependencies: PubSubClient, ESP32Servo, Adafruit MLX90614, RTClib, Adafruit SSD1306, Adafruit GFX
+ * Target: ESP32 Arduino Core v2.x / v3.x
  */
 
 #include <WiFi.h>
@@ -601,9 +598,7 @@ void handleTemperatureSensor() {
 void setup() {
   Serial.begin(115200);
   delay(300);
-  Serial.println("\n================================================");
-  Serial.println("  IRIS ESP32 ROBOT REMOTE (MLX90614) - BOOTING  ");
-  Serial.println("================================================");
+  Serial.println("\n[BOOT] IRIS ESP32 Robot Controller initializing...");
 
   pinMode(PIN_LED_STATUS, OUTPUT);
   digitalWrite(PIN_LED_STATUS, LOW);
