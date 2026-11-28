@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>IRIS ESP32 Robot Remote — Web Station</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="header-bar">
+    <div class="brand">
+      <div class="brand-badge">IR</div>
+      <div>
+        <h1>IRIS ESP32 ROBOT REMOTE</h1>
+        <p class="subtitle">TACTILE MECHA-OS · WEB CONTROL STATION</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="status-pill" id="mqttPill">
+        <span class="dot offline" id="mqttDot"></span>
+        <span id="mqttText">MQTT: DISCONNECTED</span>
+      </div>
+      <div class="status-pill mono" id="diagPill">SD:-- | RTC:--</div>
+      <a class="btn btn-cam" id="btnOpenCam" href="http://iriscam.local" target="_blank" rel="noopener noreferrer">
+        OPEN CAM WEB ↗
+      </a>
+      <button type="button" class="btn btn-estop" id="btnEstop" title="Stop Motor (Space)">E-STOP</button>
+      <button type="button" class="btn btn-ghost" id="btnSettings">Settings</button>
+    </div>
+  </header>
+
+  <main class="cockpit-grid">
+    <!-- Left Column: Drive Control & Speed -->
+    <section class="chassis-card drive-card">
+      <div class="card-head">
+        <h2>DRIVE CONTROL</h2>
+        <span class="chip mono" id="activeDriveLabel">STOP</span>
+      </div>
+
+      <div class="dpad" role="group" aria-label="Rover Drive Pad">
+        <button type="button" class="dpad-btn up" data-cmd="MAJU" aria-label="Maju">▲<span>MAJU</span></button>
+        <button type="button" class="dpad-btn left" data-cmd="KIRI" aria-label="Kiri">◀<span>KIRI</span></button>
+        <button type="button" class="dpad-btn center" data-cmd="STOP" aria-label="Stop">■<span>STOP</span></button>
+        <button type="button" class="dpad-btn right" data-cmd="KANAN" aria-label="Kanan">▶<span>KANAN</span></button>
+        <button type="button" class="dpad-btn down" data-cmd="MUNDUR" aria-label="Mundur">▼<span>MUNDUR</span></button>
+      </div>
+
+      <div class="speed-section">
+        <div class="speed-head">
+          <label for="speedSlider">MOTOR PWM SPEED</label>
+          <span class="mono speed-readout" id="speedValue">180 / 255</span>
+        </div>
+        <input type="range" id="speedSlider" min="0" max="255" value="180">
+        <div class="speed-presets">
+          <button type="button" class="btn btn-tactile" data-speed="110">LOW (110)</button>
+          <button type="button" class="btn btn-tactile" data-speed="180">MED (180)</button>
+          <button type="button" class="btn btn-tactile" data-speed="255">MAX (255)</button>
+        </div>
+      </div>
+
+      <div class="kbd-hint mono">Keyboard: WASD / Arrows · Space = STOP</div>
+    </section>
+
+    <!-- Center Column: Thermal Telemetry & Inverse MQTT Terminal -->
+    <section class="center-col">
+      <div class="chassis-card thermal-card">
+        <div class="card-head">
+          <h2>MLX90614 THERMAL SENSOR</h2>
+          <span class="badge" id="tempBadge">NORMAL</span>
+        </div>
+        <div class="thermal-body">
+          <div class="temp-value" id="tempValue">--.- °C</div>
+          <div class="thermal-meta">
+            <div>Hotspot Limit: <span class="mono">40.0 °C</span></div>
+            <div id="hotspotStatus">Firebase Trigger: Standby</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chassis-card terminal-card">
+        <div class="card-head">
+          <h2>MQTT TELEMETRY TERMINAL</h2>
+          <button type="button" class="btn-link" id="btnClearLog">Clear</button>
+        </div>
+        <div class="terminal mono" id="terminalLog" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Right Column: Arm & Gripper Actuators -->
+    <section class="chassis-card actuator-card">
+      <div class="card-head">
+        <h2>ARM &amp; GRIPPER</h2>
+        <span class="chip mono">4° / TAP</span>
+      </div>
+
+      <div class="actuator-group">
+        <div class="group-label">LENGAN (ARM SERVO)</div>
+        <div class="actuator-row">
+          <button type="button" class="btn btn-tactile servo-btn" data-servo="CAPIT_NAIK">▲ NAIK (Q)</button>
+          <button type="button" class="btn btn-tactile servo-btn" data-servo="CAPIT_TURUN">▼ TURUN (E)</button>
+        </div>
+      </div>
+
+      <div class="actuator-group">
+        <div class="group-label">CAPIT (GRIPPER SERVO)</div>
+        <div class="actuator-row">
+          <button type="button" class="btn btn-tactile servo-btn" data-servo="CAPIT_BUKA">◀ BUKA (Z)</button>
+          <button type="button" class="btn btn-tactile servo-btn" data-servo="CAPIT_TUTUP">▶ TUTUP (C)</button>
+        </div>
+      </div>
+
+      <div class="cam-note-box">
+        <div class="group-label">ESP32-CAM FPV (TERPISAH)</div>
+        <p class="cam-note-text">Stream kamera berjalan terpisah di web ESP32-CAM untuk latensi minimal.</p>
+        <a class="btn btn-tactile btn-full" id="btnOpenCamCard" href="http://iriscam.local" target="_blank" rel="noopener noreferrer">
+          Buka Web Kamera (<span class="mono" id="camHostText">iriscam.local</span>) ↗
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer-bar">
+    <span>GARUDA OPERATION: <strong>IRIS ROBOT</strong></span>
+    <span class="mono">MQTTS / WSS 8084 · CHASSIS READY</span>
+  </footer>
+
+  <!-- Settings Modal -->
+  <dialog class="modal" id="settingsModal">
+    <form method="dialog" id="settingsForm" class="modal-card">
+      <div class="modal-head">
+        <h3>Connection Settings</h3>
+        <button type="button" class="btn-link" id="btnCloseModal">✕</button>
+      </div>
+      <p class="modal-note">Kredensial disimpan lokal di browser (<code>localStorage</code>) dan tidak ikut tersimpan di repository.</p>
+
+      <label class="field">
+        <span>EMQX Broker Host</span>
+        <input type="text" id="cfgBroker" placeholder="example.emqxsl.com" required>
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>WSS Port</span>
+          <input type="number" id="cfgPort" value="8084" required>
+        </label>
+        <label class="field">
+          <span>ESP32-CAM Web Host</span>
+          <input type="text" id="cfgCamHost" placeholder="iriscam.local" required>
+        </label>
+      </div>
+      <label class="field">
+        <span>MQTT Username</span>
+        <input type="text" id="cfgUser" autocomplete="username">
+      </label>
+      <label class="field">
+        <span>MQTT Password</span>
+        <input type="password" id="cfgPass" autocomplete="current-password">
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="btnDisconnect">Disconnect</button>
+        <button type="submit" class="btn btn-primary">Save &amp; Connect</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
