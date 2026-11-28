@@ -1,5 +1,7 @@
 # IRIS — IoT Search & Rescue Robot System
 
+> **Live Web Control Station**: [https://itzlumi-dev.github.io/iris-rescue-rover/](https://itzlumi-dev.github.io/iris-rescue-rover/)
+
 An integrated embedded-robotics and cross-platform telemetry system built for **GARUDA Operation**, combining an **ESP32** motor/actuator/sensor controller, a low-latency **ESP32-CAM** WebSocket FPV node, a **Flutter** remote-control client, and **Firebase Realtime Database** mission state synchronization.
 
 ---
