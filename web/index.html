@@ -121,6 +121,23 @@
   <script src="app.js" defer></script>
 </head>
 <body class="bg-surface font-body-md text-on-surface antialiased selection:bg-primary selection:text-on-primary">
+  <!-- Mobile-Style Top Notification Banner -->
+  <div id="fb-toast" role="status" aria-live="polite"
+       class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-md pointer-events-none transition-all duration-300 ease-out -translate-y-28 opacity-0">
+    <div class="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl bg-inverse-surface text-inverse-on-surface shadow-[0_12px_32px_rgba(11,28,48,0.28)] border border-secondary/40">
+      <span class="w-9 h-9 rounded-xl bg-secondary text-on-secondary flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-[20px]">cloud_done</span>
+      </span>
+      <div class="flex-1 min-w-0">
+        <div id="fb-toast-title" class="font-headline-md text-[13px] font-bold leading-tight text-white">Hotspot Terkirim ke Firebase!</div>
+        <div id="fb-toast-sub" class="font-body-sm text-[11px] text-inverse-on-surface/80 truncate mt-0.5">Status {"hotspot":true} berhasil masuk RTDB.</div>
+      </div>
+      <button id="fb-toast-close" type="button" class="text-inverse-on-surface/70 hover:text-white cursor-pointer p-1" aria-label="Tutup notifikasi">
+        <span class="material-symbols-outlined text-[18px]">close</span>
+      </button>
+    </div>
+  </div>
+
   <header class="fixed top-0 left-0 right-0 h-16 z-50 bg-surface/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
     <div class="h-16 w-full px-gutter-lg flex items-center justify-between gap-gutter">
       <div class="flex items-center gap-space-md overflow-x-auto">
@@ -144,6 +161,12 @@
       </div>
 
       <div class="flex items-center gap-space-md shrink-0">
+        <a href="mcc.html"
+           class="hidden sm:flex items-center gap-space-xs h-10 px-space-md rounded-full bg-surface-container-lowest border border-primary/30 text-primary hover:bg-surface-container shadow-[0_2px_4px_rgba(15,23,42,0.04)] transition-all font-label-md text-[11px] font-bold uppercase">
+          <span class="material-symbols-outlined text-[18px]">fact_check</span>
+          <span>MCC SIM</span>
+        </a>
+
         <a id="btn-open-cam" href="http://iriscam.local" target="_blank" rel="noopener noreferrer"
            class="hidden sm:flex items-center gap-space-xs h-10 px-space-md rounded-full bg-surface-container-lowest border border-secondary/30 text-secondary hover:bg-surface-container shadow-[0_2px_4px_rgba(15,23,42,0.04)] transition-all font-label-md text-[11px] font-bold uppercase">
           <span class="material-symbols-outlined text-[18px]">videocam</span>

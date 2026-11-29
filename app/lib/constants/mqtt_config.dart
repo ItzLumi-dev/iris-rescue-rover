@@ -33,6 +33,7 @@ class MqttConfig {
 
   // Subscribe Topics (ESP32 -> Flutter)
   static const String topicTelemetry = 'garuda/iot_iris_ab5c9/sensor/suhu';
+  static const String topicDiag = 'garuda/iot_iris_ab5c9/status/diag';
   static const String topicStatus = 'garuda/iot_iris_ab5c9/status/online';
   static const String topicPong = 'garuda/iot_iris_ab5c9/pong';
   static const String topicMissionStatus = 'garuda/iot_iris_ab5c9/misi/status';

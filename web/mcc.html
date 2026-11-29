@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0" name="viewport">
+  <title>GARUDA MCC — Judge Console Simulator</title>
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
+    rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#004cca",
+            "on-primary": "#ffffff",
+            "primary-fixed": "#dbe1ff",
+            "secondary": "#006a6a",
+            "tertiary": "#ad1220",
+            "tertiary-fixed": "#ffdad7",
+            "surface": "#f8f9ff",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-low": "#eff4ff",
+            "surface-container": "#e5eeff",
+            "surface-container-high": "#dce9ff",
+            "on-surface": "#0b1c30",
+            "on-surface-variant": "#424656",
+            "outline-variant": "#c2c6d9"
+          },
+          fontFamily: {
+            "display": ["Space Grotesk", "sans-serif"],
+            "sans": ["Plus Jakarta Sans", "sans-serif"],
+            "mono": ["JetBrains Mono", "monospace"]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+
+<body class="bg-surface text-on-surface font-sans min-h-screen">
+  <header class="sticky top-0 z-20 bg-surface-container-lowest/90 backdrop-blur border-b border-outline-variant/60">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a href="index.html"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container text-on-surface text-xs font-mono font-bold hover:bg-surface-container-high transition">
+          <span class="material-symbols-outlined text-base">arrow_back</span>
+          ROVER CONTROL
+        </a>
+        <div>
+          <h1 class="font-display font-bold text-base sm:text-lg tracking-tight">GARUDA MCC — Judge Console Simulator
+          </h1>
+          <p class="text-xs text-on-surface-variant font-mono">Simulasi Gate 20 Tim &amp; Monitor Hotspot Firebase RTDB
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="sync-badge"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-xs font-mono font-semibold text-on-surface-variant">
+          <span class="w-2 h-2 rounded-full bg-outline-variant"></span>
+          SYNCING...
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-5 space-y-5">
+    <!-- Firebase Endpoint Config -->
+    <section class="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 shadow-sm">
+      <form id="fb-form" class="flex flex-col sm:flex-row gap-3 sm:items-end">
+        <label class="flex-1 flex flex-col gap-1">
+          <span class="text-xs font-mono font-bold text-on-surface-variant">FIREBASE RTDB BASE URL (TEST
+            INSTANCE)</span>
+          <input id="fb-url" type="url" required
+            placeholder="https://garuda-123-default-rtdb.asia-southeast1.firebasedatabase.app"
+            class="rounded-xl border border-outline-variant bg-surface px-3 py-2 text-sm font-mono text-on-surface focus:border-primary focus:ring-primary">
+        </label>
+        <button type="submit"
+          class="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-mono font-bold hover:opacity-95 cursor-pointer">
+          CONNECT / SYNC
+        </button>
+      </form>
+    </section>
+
+    <!-- Spotlight: Active Team (Dynamic 1-20) -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div
+        class="lg:col-span-2 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span class="text-xs font-mono font-bold text-primary uppercase">Tim Sedang Bertanding</span>
+            <h2 class="font-display text-xl font-bold mt-0.5"><span id="spotlight-title">Team 01</span> (<code
+                id="spotlight-path" class="text-sm font-mono">/missions/team01</code>)</h2>
+          </div>
+          <div id="gate-pill"
+            class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-surface-container text-on-surface-variant">
+            CHECKING...
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-xl bg-surface-container-low p-3.5 border border-outline-variant/40">
+            <div class="text-xs font-mono text-on-surface-variant">ACTIVE TEAM (JUDGE GATE)</div>
+            <div id="active-team-display" class="font-display text-2xl font-bold mt-1">—</div>
+          </div>
+          <div class="rounded-xl bg-surface-container-low p-3.5 border border-outline-variant/40">
+            <div id="hotspot-label" class="text-xs font-mono text-on-surface-variant">HOTSPOT STATUS</div>
+            <div id="active-hotspot-display" class="font-display text-2xl font-bold mt-1">—</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 pt-1">
+          <button id="btn-lock-all" type="button"
+            class="px-4 py-2 rounded-xl bg-surface-container text-on-surface text-xs font-mono font-bold hover:bg-surface-container-high cursor-pointer">
+            🔒 KUNCI SEMUA TIM
+          </button>
+          <button id="btn-reset-active" type="button"
+            class="px-4 py-2 rounded-xl bg-tertiary-fixed text-tertiary text-xs font-mono font-bold hover:opacity-90 cursor-pointer">
+            ↺ RESET HOTSPOT (TIM AKTIF)
+          </button>
+        </div>
+      </div>
+
+      <!-- Event Log -->
+      <div class="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-mono font-bold text-on-surface-variant">MCC / FIREBASE LOG</span>
+          <button id="btn-clear-log" type="button"
+            class="text-xs font-mono text-primary hover:underline cursor-pointer">Clear</button>
+        </div>
+        <pre id="mcc-log"
+          class="flex-1 min-h-[170px] max-h-[220px] overflow-y-auto rounded-xl bg-slate-900 text-slate-100 p-3 text-[11px] font-mono leading-relaxed"></pre>
+      </div>
+    </section>
+
+    <!-- 20-Team Judge Checklist -->
+    <section class="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="font-display font-bold text-base">Judge Console — Buka Kunci Giliran 20 Tim</h2>
+          <p class="text-xs text-on-surface-variant">Klik salah satu tim untuk membuka kunci tulis
+            (<code>activeTeam</code>). Data hotspot dikirim langsung oleh ESP32 masing-masing tim.</p>
+        </div>
+        <span class="text-xs font-mono text-on-surface-variant">Polling: 1.5s</span>
+      </div>
+      <div id="teams-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5"></div>
+    </section>
+  </main>
+
+  <script>
+    const DEFAULT_FB_URL = "https://garuda-123-default-rtdb.asia-southeast1.firebasedatabase.app";
+    const STORAGE_KEY = "iris_mcc_fb_url";
+
+    const fbUrlInput = document.getElementById("fb-url");
+    const syncBadge = document.getElementById("sync-badge");
+    const activeTeamDisplay = document.getElementById("active-team-display");
+    const activeHotspotDisplay = document.getElementById("active-hotspot-display");
+    const spotlightTitle = document.getElementById("spotlight-title");
+    const spotlightPath = document.getElementById("spotlight-path");
+    const hotspotLabel = document.getElementById("hotspot-label");
+    const gatePill = document.getElementById("gate-pill");
+    const teamsGrid = document.getElementById("teams-grid");
+    const mccLog = document.getElementById("mcc-log");
+
+    let currentActiveTeam = "team01";
+
+    let baseUrl = (localStorage.getItem(STORAGE_KEY) || DEFAULT_FB_URL).replace(/\/+$/, "");
+    fbUrlInput.value = baseUrl;
+
+    function addLog(msg) {
+      const ts = new Date().toLocaleTimeString("id-ID", { hour12: false });
+      mccLog.textContent = `[${ts}] ${msg}\n` + mccLog.textContent;
+    }
+
+    function setSyncState(ok, text) {
+      syncBadge.innerHTML = `<span class="w-2 h-2 rounded-full ${ok ? "bg-secondary" : "bg-tertiary"}"></span>${text}`;
+    }
+
+    async function fetchState() {
+      try {
+        const res = await fetch(`${baseUrl}/.json`, { cache: "no-store" });
+        if (res.status === 401 || res.status === 403) {
+          // Fallback jika root /.json tidak diberi izin .read di Firebase Rules
+          const activeRes = await fetch(`${baseUrl}/activeTeam.json`, { cache: "no-store" });
+          const activeTeam = activeRes.ok ? await activeRes.json() : "—";
+          const missionPromises = [];
+          for (let i = 1; i <= 20; i++) {
+            const id = `team${String(i).padStart(2, "0")}`;
+            missionPromises.push(
+              fetch(`${baseUrl}/missions/${id}.json`, { cache: "no-store" })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((val) => [id, val])
+            );
+          }
+          const entries = await Promise.all(missionPromises);
+          const missions = {};
+          for (const [id, val] of entries) {
+            if (val) missions[id] = val;
+          }
+          setSyncState(true, "FIREBASE LIVE");
+          renderState({ activeTeam, missions });
+          return;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        setSyncState(true, "FIREBASE LIVE");
+        renderState(data || {});
+      } catch (err) {
+        setSyncState(false, `ERR: ${err.message}`);
+      }
+    }
+
+    function renderState(data) {
+      const activeTeam = data.activeTeam || "none";
+      currentActiveTeam = activeTeam;
+      const missions = data.missions || {};
+      const isLockedAll = activeTeam === "none" || !missions[activeTeam];
+      const activeLabel = isLockedAll ? "TERKUNCI (NONE)" : activeTeam.toUpperCase();
+      const activeInfo = isLockedAll ? { name: "Semua Tim Terkunci", hotspot: false } : missions[activeTeam];
+      const isHotspot = Boolean(activeInfo.hotspot);
+
+      spotlightTitle.textContent = isLockedAll ? "Semua Tim Terkunci" : activeTeam.replace("team", "Team ");
+      spotlightPath.textContent = isLockedAll ? "/missions/*" : `/missions/${activeTeam}`;
+      hotspotLabel.textContent = isLockedAll ? "HOTSPOT STATUS" : `${activeTeam.toUpperCase()} HOTSPOT STATUS`;
+      activeTeamDisplay.textContent = activeLabel;
+
+      gatePill.textContent = isLockedAll
+        ? "🔒 SEMUA TIM TERKUNCI"
+        : `🔓 GATE TERBUKA: ${activeTeam.toUpperCase()}`;
+      gatePill.className = `px-3 py-1 rounded-full text-xs font-mono font-bold ${isLockedAll ? "bg-tertiary-fixed text-tertiary" : "bg-secondary/15 text-secondary"
+        }`;
+
+      activeHotspotDisplay.textContent = isHotspot ? "🔥 TRUE (DETECTED)" : "STANDBY (false)";
+      activeHotspotDisplay.className = `font-display text-2xl font-bold mt-1 ${isHotspot ? "text-tertiary" : "text-on-surface"
+        }`;
+
+      teamsGrid.innerHTML = "";
+      for (let i = 1; i <= 20; i++) {
+        const id = `team${String(i).padStart(2, "0")}`;
+        const label = `Team ${String(i).padStart(2, "0")}`;
+        const info = missions[id] || { hotspot: false };
+        const active = activeTeam === id;
+        const hot = Boolean(info.hotspot);
+
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = `text-left p-3 rounded-xl border transition cursor-pointer ${active
+          ? "border-primary bg-primary-fixed/50 ring-2 ring-primary/30"
+          : "border-outline-variant/60 bg-surface-container-low hover:bg-surface-container"
+          }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-mono text-xs font-bold ${active ? "text-primary" : "text-on-surface"}">${id.toUpperCase()}</span>
+            <span class="w-2.5 h-2.5 rounded-full ${hot ? "bg-tertiary" : "bg-outline-variant/60"}" title="Hotspot: ${hot}"></span>
+          </div>
+          <div class="text-xs font-medium mt-1 truncate text-on-surface-variant">
+            ${label}
+          </div>
+          <div class="text-[10px] font-mono mt-1 ${active ? "text-secondary font-bold" : "text-on-surface-variant"}">
+            ${active ? "🔓 TERBUKA" : "🔒 TERKUNCI"}
+          </div>
+        `;
+        card.addEventListener("click", () => setActiveTeam(id));
+        teamsGrid.appendChild(card);
+      }
+    }
+
+    async function setActiveTeam(teamId) {
+      try {
+        const res = await fetch(`${baseUrl}/activeTeam.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(teamId)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        addLog(`activeTeam -> "${teamId}" (200 OK)`);
+        await fetchState();
+      } catch (err) {
+        addLog(`Gagal ubah activeTeam: ${err.message}`);
+      }
+    }
+
+    async function patchTeamHotspot(teamId, val) {
+      try {
+        const res = await fetch(`${baseUrl}/missions/${teamId}.json`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hotspot: val })
+        });
+        const txt = await res.text();
+        if (!res.ok) {
+          addLog(`PATCH ${teamId} (${val}) DITOLAK -> HTTP ${res.status} (${txt})`);
+        } else {
+          addLog(`PATCH ${teamId} (${val}) DITERIMA -> HTTP ${res.status}`);
+        }
+        await fetchState();
+      } catch (err) {
+        addLog(`PATCH error: ${err.message}`);
+      }
+    }
+
+    document.getElementById("fb-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      baseUrl = fbUrlInput.value.trim().replace(/\/+$/, "");
+      localStorage.setItem(STORAGE_KEY, baseUrl);
+      addLog(`Terhubung ke ${baseUrl}`);
+      fetchState();
+    });
+
+    document.getElementById("btn-lock-all").addEventListener("click", () => setActiveTeam("none"));
+    document.getElementById("btn-reset-active").addEventListener("click", () => {
+      if (currentActiveTeam !== "none") patchTeamHotspot(currentActiveTeam, false);
+    });
+    document.getElementById("btn-clear-log").addEventListener("click", () => { mccLog.textContent = ""; });
+
+    addLog("MCC Simulator siap.");
+    fetchState();
+    setInterval(fetchState, 1500);
+  </script>
+</body>
+
+</html>

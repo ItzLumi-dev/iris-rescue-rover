@@ -23,9 +23,15 @@
   let activeDrive = 'STOP';
   let armAngle = 180;
   let gripAngle = 180;
+  let lastFbNotified = false;
+  let toastTimer = null;
   const tempHistory = [];
 
   const el = {
+    fbToast: document.getElementById('fb-toast'),
+    fbToastTitle: document.getElementById('fb-toast-title'),
+    fbToastSub: document.getElementById('fb-toast-sub'),
+    fbToastClose: document.getElementById('fb-toast-close'),
     mqttDot: document.getElementById('mqtt-dot'),
     mqttText: document.getElementById('mqtt-status-text'),
     diagPill: document.getElementById('diag-pill'),
@@ -101,6 +107,26 @@
     el.mqttText.textContent = label;
     el.mqttText.className = `font-label-sm text-label-sm font-bold ${online ? 'text-secondary' : 'text-tertiary'}`;
     el.mqttDot.className = `w-2 h-2 rounded-full ${dotClass}`;
+  }
+
+  function hideFirebaseToast() {
+    if (!el.fbToast) return;
+    el.fbToast.classList.add('-translate-y-28', 'opacity-0');
+    el.fbToast.classList.remove('translate-y-0', 'opacity-100');
+  }
+
+  function showFirebaseToast(title, sub) {
+    if (!el.fbToast) return;
+    el.fbToastTitle.textContent = title;
+    el.fbToastSub.textContent = sub;
+    el.fbToast.classList.remove('-translate-y-28', 'opacity-0');
+    el.fbToast.classList.add('translate-y-0', 'opacity-100');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideFirebaseToast, 4200);
+  }
+
+  if (el.fbToastClose) {
+    el.fbToastClose.addEventListener('click', hideFirebaseToast);
   }
 
   function updateSparkline(temp) {
@@ -183,11 +209,35 @@
           }
         }
       } else if (topic === TOPICS.diag) {
-        el.diagPill.textContent = msg.replace(',', ' | ');
         const sdMatch = msg.match(/SD:(\w+)/);
         const rtcMatch = msg.match(/RTC:(\w+)/);
+        const armMatch = msg.match(/ARM:(\d+)/);
+        const gripMatch = msg.match(/GRIP:(\d+)/);
+        const fbMatch = msg.match(/FB:(\d)/);
+
         if (sdMatch) el.statSd.textContent = sdMatch[1];
         if (rtcMatch) el.statRtc.textContent = rtcMatch[1];
+        el.diagPill.textContent = `SD:${sdMatch ? sdMatch[1] : '--'} | RTC:${rtcMatch ? rtcMatch[1] : '--'}`;
+
+        if (armMatch) {
+          armAngle = Number(armMatch[1]);
+          el.armAngleText.textContent = `${armAngle}°`;
+        }
+        if (gripMatch) {
+          gripAngle = Number(gripMatch[1]);
+          el.gripperStatus.textContent = `${gripAngle}° · REAL`;
+        }
+        if (fbMatch) {
+          const fbNow = fbMatch[1] === '1';
+          if (fbNow && !lastFbNotified) {
+            showFirebaseToast(
+              'Hotspot Terkirim ke Firebase!',
+              'ESP32 berhasil mengirim {"hotspot":true} ke RTDB.'
+            );
+            appendLog('FIREBASE > Hotspot {"hotspot":true} terkirim!', 'text-secondary-fixed-dim');
+          }
+          lastFbNotified = fbNow;
+        }
       }
     });
   }

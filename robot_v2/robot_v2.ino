@@ -55,7 +55,7 @@ const int PIN_I2C_SDA    = 21;
 const int PIN_I2C_SCL    = 22;
 
 const int   PIN_SD_CS    = 5;
-const char* SD_LOG_FILE  = "/LOG_0042.CSV";
+String      sdLogFile    = "/LOG_0001.CSV";
 
 const int PIN_LED_STATUS = 26;
 
@@ -195,23 +195,29 @@ void applyDriveCommand(const String& cmd) {
 
 // 7. AKTUATOR LENGAN & CAPIT
 void applyActuatorCommand(const String& cmd) {
+  bool moved = false;
   if (cmd == "CAPIT_NAIK") {
     armAngle = constrain(armAngle - ARM_STEP_ANGLE, ARM_MIN_ANGLE, ARM_MAX_ANGLE);
     servoArm.write(armAngle);
     Serial.printf("[ACTUATOR] Lengan NAIK -> %d deg\n", armAngle);
+    moved = true;
   } else if (cmd == "CAPIT_TURUN") {
     armAngle = constrain(armAngle + ARM_STEP_ANGLE, ARM_MIN_ANGLE, ARM_MAX_ANGLE);
     servoArm.write(armAngle);
     Serial.printf("[ACTUATOR] Lengan TURUN -> %d deg\n", armAngle);
+    moved = true;
   } else if (cmd == "CAPIT_BUKA") {
     gripAngle = constrain(gripAngle + GRIP_STEP_ANGLE, GRIP_MIN_ANGLE, GRIP_MAX_ANGLE);
     servoGrip.write(gripAngle);
     Serial.printf("[ACTUATOR] Capit BUKA -> %d deg\n", gripAngle);
+    moved = true;
   } else if (cmd == "CAPIT_TUTUP") {
     gripAngle = constrain(gripAngle - GRIP_STEP_ANGLE, GRIP_MIN_ANGLE, GRIP_MAX_ANGLE);
     servoGrip.write(gripAngle);
     Serial.printf("[ACTUATOR] Capit TUTUP -> %d deg\n", gripAngle);
+    moved = true;
   }
+  if (moved) publishDiagnostics();
 }
 
 // 8. RTC TIMESTAMP & LOGGING MICROSD
@@ -219,7 +225,7 @@ String getTimestamp() {
   if (rtcReady) {
     DateTime now = rtc.now();
     char buf[24];
-    snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d",
+    snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02dZ",
              now.year(), now.month(), now.day(),
              now.hour(), now.minute(), now.second());
     return String(buf);
@@ -237,19 +243,29 @@ void initMicroSD() {
   sdReady = true;
   Serial.println("[SD] MicroSD OK!");
 
-  if (!SD.exists(SD_LOG_FILE)) {
-    File f = SD.open(SD_LOG_FILE, FILE_WRITE);
-    if (f) {
-      f.println("timestamp,event,payload,pwm,temp_obj_c");
-      f.close();
+  // Auto-increment filename agar log sesi sebelumnya tidak tertimpa/korup saat reset
+  char fname[20];
+  for (int idx = 1; idx <= 9999; idx++) {
+    snprintf(fname, sizeof(fname), "/LOG_%04d.CSV", idx);
+    if (!SD.exists(fname)) {
+      sdLogFile = String(fname);
+      break;
     }
+  }
+
+  File f = SD.open(sdLogFile, FILE_WRITE);
+  if (f) {
+    f.println("timestamp,event,payload,pwm,temp_obj_c");
+    f.flush();
+    f.close();
+    Serial.printf("[SD] Logging ke %s\n", sdLogFile.c_str());
   }
 }
 
 void logToSD(const String& eventType, const String& payload) {
   if (!sdReady) return;
 
-  File f = SD.open(SD_LOG_FILE, FILE_APPEND);
+  File f = SD.open(sdLogFile, FILE_APPEND);
   if (f) {
     f.printf("%s,%s,%s,%d,%.1f\n",
              getTimestamp().c_str(),
@@ -257,6 +273,7 @@ void logToSD(const String& eventType, const String& payload) {
              payload.c_str(),
              currentSpeed,
              lastValidTemp);
+    f.flush();
     f.close();
   }
 }
@@ -284,11 +301,14 @@ void flushPendingSpeedLog() {
 
 // 9. DIAGNOSTIK & OLED
 String buildDiagnosticPayload() {
-  String diag = "SD:";
-  diag += (sdReady ? "OK" : "ERR");
-  diag += ",RTC:";
-  diag += (rtcReady ? "OK" : "ERR");
-  return diag;
+  char buf[64];
+  snprintf(buf, sizeof(buf), "SD:%s,RTC:%s,ARM:%d,GRIP:%d,FB:%d",
+           sdReady ? "OK" : "ERR",
+           rtcReady ? "OK" : "ERR",
+           armAngle,
+           gripAngle,
+           hotspotNotified ? 1 : 0);
+  return String(buf);
 }
 
 void publishDiagnostics() {
@@ -420,6 +440,7 @@ void kirimDataHotspot() {
   if (ok) {
     hotspotNotified = true;
     logToSD("MISSION", "HOTSPOT_SENT");
+    publishDiagnostics();
   }
 }
 
@@ -484,6 +505,7 @@ void connectWiFi() {
 
   Serial.printf("[WIFI] Menghubungkan ke %s", WIFI_SSID);
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   unsigned long startMs = millis();
@@ -585,9 +607,10 @@ void handleTemperatureSensor() {
         lastFirebaseHotspotMs = now;
         kirimDataHotspot();
       }
-    } else if (objTempC < (TEMP_DANGER_LIMIT - 2.0)) {
+    } else if (objTempC < (TEMP_DANGER_LIMIT - 2.0) && hotspotNotified) {
       // Reset flag jika suhu sudah turun di bawah 38.0 C agar bisa kirim ulang saat panas lagi
       hotspotNotified = false;
+      publishDiagnostics();
     }
   } else {
     Serial.println("[MLX90614] Pembacaan tidak valid (NaN / di luar rentang).");

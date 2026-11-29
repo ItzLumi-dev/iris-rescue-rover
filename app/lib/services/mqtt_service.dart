@@ -58,6 +58,10 @@ class MqttService extends ChangeNotifier {
   String _activeDriveCommand = 'STANDBY';
   String _gripperStatus = 'SIAP';
   double _gripperPitch = 90.0;
+  int _armAngle = 180;
+  int _gripAngle = 180;
+  bool _fbHotspotSent = false;
+  int _fbToastNonce = 0;
   Timer? _heartbeatTimer;
 
   // Terminal Logs (max 18 lines)
@@ -92,6 +96,10 @@ class MqttService extends ChangeNotifier {
   String get activeDriveCommand => _activeDriveCommand;
   String get gripperStatus => _gripperStatus;
   double get gripperPitch => _gripperPitch;
+  int get armAngle => _armAngle;
+  int get gripAngle => _gripAngle;
+  bool get fbHotspotSent => _fbHotspotSent;
+  int get fbToastNonce => _fbToastNonce;
   List<TerminalLog> get terminalLogs => List.unmodifiable(_terminalLogs);
 
   String get diagnosticStatus {
@@ -223,6 +231,7 @@ class MqttService extends ChangeNotifier {
     _addLog('CON > EMQX WSS Connected (${MqttConfig.broker})', LogType.rx);
 
     _subscribe(MqttConfig.topicTelemetry);
+    _subscribe(MqttConfig.topicDiag);
     _subscribe(MqttConfig.topicStatus);
     _subscribe(MqttConfig.topicPong);
     _subscribe(MqttConfig.topicMissionStatus);
@@ -364,6 +373,38 @@ class MqttService extends ChangeNotifier {
           _mccHotspotSent = false;
           _mccVictimSent = false;
           _mccRescueSent = false;
+        }
+        notifyListeners();
+        continue;
+      }
+
+      // 4. Diagnostik & Derajat Servo + Firebase Status (robot_v2)
+      if (topic == MqttConfig.topicDiag) {
+        _setEspOnline(true);
+        _resetEspWatchdog();
+
+        final sdMatch = RegExp(r'SD:(\w+)').firstMatch(payload);
+        final rtcMatch = RegExp(r'RTC:(\w+)').firstMatch(payload);
+        final armMatch = RegExp(r'ARM:(\d+)').firstMatch(payload);
+        final gripMatch = RegExp(r'GRIP:(\d+)').firstMatch(payload);
+        final fbMatch = RegExp(r'FB:(\d)').firstMatch(payload);
+
+        if (sdMatch != null) _stSd = sdMatch.group(1) == 'OK';
+        if (rtcMatch != null) _stRtc = rtcMatch.group(1) == 'OK';
+        if (armMatch != null) {
+          _armAngle = int.tryParse(armMatch.group(1)!) ?? _armAngle;
+        }
+        if (gripMatch != null) {
+          _gripAngle = int.tryParse(gripMatch.group(1)!) ?? _gripAngle;
+        }
+        if (fbMatch != null) {
+          final fbNow = fbMatch.group(1) == '1';
+          if (fbNow && !_fbHotspotSent) {
+            _fbToastNonce++;
+            _mccHotspotSent = true;
+            _addLog('FIREBASE > Hotspot {"hotspot":true} terkirim!', LogType.rx);
+          }
+          _fbHotspotSent = fbNow;
         }
         notifyListeners();
         continue;

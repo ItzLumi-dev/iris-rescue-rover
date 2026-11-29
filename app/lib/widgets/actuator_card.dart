@@ -112,7 +112,7 @@ class _ActuatorCardState extends State<ActuatorCard> {
                 ],
               ),
               Text(
-                'TAHAN',
+                '${mqttService.armAngle}° · TAHAN',
                 style: AppStyles.labelSm(
                   color: AppColors.secondary,
                   weight: FontWeight.w700,
@@ -176,7 +176,7 @@ class _ActuatorCardState extends State<ActuatorCard> {
                 ],
               ),
               Text(
-                mqttService.gripperStatus,
+                '${mqttService.gripAngle}° · ${mqttService.gripperStatus}',
                 style: AppStyles.labelMd(
                   color: AppColors.secondary,
                   weight: FontWeight.w700,
