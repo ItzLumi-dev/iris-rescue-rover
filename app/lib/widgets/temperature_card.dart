@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_styles.dart';
-import '../constants/mqtt_config.dart';
 import '../services/mqtt_service.dart';
 
 class TemperatureCard extends StatelessWidget {
@@ -12,7 +11,6 @@ class TemperatureCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final mqttService = context.watch<MqttService>();
     final temp = mqttService.temperature;
-    final amb = mqttService.ambientTemperature;
     final status = mqttService.tempStatus;
 
     Color badgeBg;
@@ -145,13 +143,6 @@ class TemperatureCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'AMB: ${mqttService.isEspOnline ? '${amb.toStringAsFixed(1)}°C' : '--°C'}',
-                        style: AppStyles.labelSm(
-                          color: AppColors.onSurfaceVariant,
-                          weight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
                         'Hotspot ≥ 40°C',
                         style: AppStyles.labelSm(
                           color: AppColors.tertiary,
@@ -185,98 +176,38 @@ class TemperatureCard extends StatelessWidget {
 
           const SizedBox(height: 6),
 
-          // GARUDA MCC Checkpoint Triggers (ESP32 -> Firebase RTDB PATCH)
-          Row(
-            children: [
-              _buildMccButton(
-                label: 'HOTSPOT',
-                isDone: mqttService.mccHotspotSent,
-                activeColor: AppColors.tertiary,
-                onTap: () =>
-                    mqttService.sendMissionCheckpoint(MqttConfig.missionHotspot),
-              ),
-              const SizedBox(width: 5),
-              _buildMccButton(
-                label: 'VICTIM',
-                isDone: mqttService.mccVictimSent,
-                activeColor: AppColors.primary,
-                onTap: () =>
-                    mqttService.sendMissionCheckpoint(MqttConfig.missionVictim),
-              ),
-              const SizedBox(width: 5),
-              _buildMccButton(
-                label: 'RESCUE',
-                isDone: mqttService.mccRescueSent,
-                activeColor: AppColors.secondary,
-                onTap: () =>
-                    mqttService.sendMissionCheckpoint(MqttConfig.missionRescue),
-              ),
-              const SizedBox(width: 5),
-              GestureDetector(
-                onTap: () =>
-                    mqttService.sendMissionCheckpoint(MqttConfig.missionReset),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.refresh_rounded,
-                    size: 14,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMccButton({
-    required String label,
-    required bool isDone,
-    required Color activeColor,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-          decoration: BoxDecoration(
-            color: isDone ? activeColor : AppColors.surfaceContainer,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isDone ? activeColor : activeColor.withOpacity(0.35),
-              width: 1.2,
+          // Auto Firebase Hotspot Status Strip (mirrors robot_v2)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: mqttService.fbHotspotSent
+                  ? AppColors.tertiaryFixed
+                  : AppColors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(10),
             ),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
             child: Row(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(
-                  isDone ? Icons.check_circle_rounded : Icons.send_rounded,
-                  size: 12,
-                  color: isDone ? Colors.white : activeColor,
-                ),
-                const SizedBox(width: 3),
                 Text(
-                  label,
+                  'FIREBASE AUTO-ALERT:',
                   style: AppStyles.labelSm(
-                    color: isDone ? Colors.white : AppColors.onSurface,
+                    color: AppColors.onSurfaceVariant,
+                    weight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  mqttService.fbHotspotSent ? 'TRIGGERED (≥ 40°C)' : 'STANDBY',
+                  style: AppStyles.labelSm(
+                    color: mqttService.fbHotspotSent
+                        ? AppColors.tertiary
+                        : AppColors.secondary,
                     weight: FontWeight.w700,
                   ),
                 ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
