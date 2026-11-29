@@ -57,7 +57,7 @@ class MqttService extends ChangeNotifier {
   String? _activeServoCmd;
   String _activeDriveCommand = 'STANDBY';
   String _gripperStatus = 'SIAP';
-  double _gripperPitch = 90.0;
+  final double _gripperPitch = 90.0;
   int _armAngle = 180;
   int _gripAngle = 180;
   bool _fbHotspotSent = false;
@@ -521,15 +521,14 @@ class MqttService extends ChangeNotifier {
     }
   }
 
-  // Real RTT Ping-Pong every 2 seconds
+  // Heartbeat PING every 2 seconds to keep robot_v2 6000ms watchdog alive
   void _startPingTimer() {
     _pingTimer?.cancel();
     _pingTimer = Timer.periodic(const Duration(seconds: 2), (_) {
-      if (_connectionStatus == MqttStatus.connected && _isEspOnline) {
-        final ts = DateTime.now().millisecondsSinceEpoch.toString();
+      if (_connectionStatus == MqttStatus.connected) {
         publish(
-          MqttConfig.topicPing,
-          ts,
+          MqttConfig.topicControl,
+          'PING',
           qos: MqttQos.atMostOnce,
           silent: true,
         );
@@ -613,23 +612,24 @@ class MqttService extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Servo Actuator Hold-to-Move Controls (sinkron dengan actuator.ino troublemaker_2)
+  // Servo Actuator Tap Controls (sinkron dengan robot_v2: 4 deg per tap)
   void startGripperCommand(String action) {
     if (_activeServoCmd == action) return;
     _activeServoCmd = action;
     if (action == MqttConfig.cmdCapitNaik) {
-      _gripperPitch = min(180.0, _gripperPitch + 6.0);
+      _armAngle = max(10, _armAngle - 4);
       _gripperStatus = 'NAIK';
     } else if (action == MqttConfig.cmdCapitTurun) {
-      _gripperPitch = max(0.0, _gripperPitch - 6.0);
+      _armAngle = min(180, _armAngle + 4);
       _gripperStatus = 'TURUN';
     } else if (action == MqttConfig.cmdCapitBuka) {
+      _gripAngle = min(180, _gripAngle + 4);
       _gripperStatus = 'BUKA';
     } else if (action == MqttConfig.cmdCapitTutup) {
+      _gripAngle = max(40, _gripAngle - 4);
       _gripperStatus = 'JEPIT';
     }
     publish(MqttConfig.topicControl, action, qos: MqttQos.atMostOnce);
-    _syncHeartbeat();
     notifyListeners();
   }
 
@@ -637,12 +637,6 @@ class MqttService extends ChangeNotifier {
     if (_activeServoCmd == null) return;
     _activeServoCmd = null;
     _gripperStatus = 'HOLD';
-    _syncHeartbeat();
-    publish(
-      MqttConfig.topicControl,
-      MqttConfig.cmdCapitStop,
-      qos: MqttQos.atLeastOnce,
-    );
     notifyListeners();
   }
 

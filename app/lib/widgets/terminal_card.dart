@@ -19,8 +19,8 @@ class _TerminalCardState extends State<TerminalCard> {
   final ScrollController _scrollController = ScrollController();
   int _lastLogCount = 0;
 
-  // Default langsung menampilkan ESP32-CAM Live Video untuk operasi No-LOS GARUDA
-  HubViewMode _viewMode = HubViewMode.camera;
+  // Pure MQTT Terminal mode (ESP32-CAM dibuka terpisah lewat browser)
+  final HubViewMode _viewMode = HubViewMode.terminal;
   bool _streamEnabled = true;
   bool _flashOn = false;
   String _camRes = 'vga';
@@ -125,32 +125,20 @@ class _TerminalCardState extends State<TerminalCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header Bar with LIVE CAM <-> TERMINAL Tab Switcher
+          // Header Bar (Pure MQTT Terminal)
           Row(
             children: [
-              // Mode Switcher Pill
-              Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainer,
-                  borderRadius: BorderRadius.circular(9999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildTabBtn(
-                      label: 'ESP32-CAM',
-                      icon: Icons.videocam_rounded,
-                      selected: _viewMode == HubViewMode.camera,
-                      onTap: () => setState(() => _viewMode = HubViewMode.camera),
-                    ),
-                    _buildTabBtn(
-                      label: 'TERMINAL',
-                      icon: Icons.terminal_rounded,
-                      selected: _viewMode == HubViewMode.terminal,
-                      onTap: () => setState(() => _viewMode = HubViewMode.terminal),
-                    ),
-                  ],
+              const Icon(
+                Icons.terminal_rounded,
+                color: AppColors.primary,
+                size: 18,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'MQTT TERMINAL',
+                style: AppStyles.labelMd(
+                  color: AppColors.onSurface,
+                  weight: FontWeight.w700,
                 ),
               ),
               const Spacer(),
