@@ -401,6 +401,14 @@
   });
 
   document.getElementById('btn-estop').addEventListener('click', () => sendDrive('STOP'));
+  const btnWifiReset = document.getElementById('btn-wifi-reset');
+  if (btnWifiReset) {
+    btnWifiReset.addEventListener('click', () => {
+      if (confirm('Reset WiFi ESP32 & buka portal AP IRIS-ROVER-AP (192.168.4.1)?')) {
+        publishControl('WIFI_RESET');
+      }
+    });
+  }
   document.getElementById('btn-clear-terminal').addEventListener('click', () => {
     el.terminalStream.innerHTML = '';
   });

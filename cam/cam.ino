@@ -1,5 +1,6 @@
 #include "esp_camera.h"
 #include <WiFi.h>
+#include <WiFiManager.h>
 #include <ESPmDNS.h>
 #include "esp_wifi.h"
 #include "esp_http_server.h"
@@ -142,9 +143,11 @@ static const char FPV_PAGE[] PROGMEM = R"rawliteral(
       <option value="18">Kualitas: Ringan (18)</option>
       <option value="22">Kualitas: Super Ringan (22)</option>
     </select>
+    <button id="btnRot" onclick="cycleRot()">Rotate 0°</button>
     <button id="btnFlip" onclick="tog('vflip', 'btnFlip')">Flip 180°</button>
     <button id="btnMir" onclick="tog('hmirror', 'btnMir')">Mirror</button>
     <button id="btnFlash" onclick="tog('flash', 'btnFlash')">Flash</button>
+    <button onclick="resetWifi()">Ganti WiFi</button>
     <button onclick="goFull()">Fullscreen</button>
   </div>
 
@@ -159,7 +162,7 @@ static const char FPV_PAGE[] PROGMEM = R"rawliteral(
   let camIp = '';
   let wsFailCount = 0;
 
-  let state = { vflip: 0, hmirror: 0, flash: 0 };
+  let state = { vflip: 0, hmirror: 0, flash: 0, rot: 0 };
   let activeMode = 'pull4';
   let ws = null;
   let retryTimer = null;
@@ -401,12 +404,35 @@ static const char FPV_PAGE[] PROGMEM = R"rawliteral(
     sendCmd(key, state[key]);
   }
 
+  function applyRot() {
+    const r = state.rot;
+    const sideways = (r === 90 || r === 270);
+    const w = sideways ? '100vh' : '100vw';
+    const h = sideways ? '100vw' : '100vh';
+    const t = r ? `rotate(${r}deg)` : 'none';
+    [canvas, img].forEach((el) => {
+      el.style.width = w;
+      el.style.height = h;
+      el.style.transform = t;
+    });
+    const btn = document.getElementById('btnRot');
+    btn.textContent = `Rotate ${r}°`;
+    btn.classList.toggle('on', r !== 0);
+  }
+
+  function cycleRot() {
+    state.rot = (state.rot + 90) % 360;
+    try { localStorage.setItem('iriscam_rot', String(state.rot)); } catch (_) {}
+    applyRot();
+  }
+
   function restorePrefs() {
     try {
       const r = localStorage.getItem('iriscam_res');
       const q = localStorage.getItem('iriscam_qual');
       const f = localStorage.getItem('iriscam_vflip');
       const m = localStorage.getItem('iriscam_hmirror');
+      const rot = localStorage.getItem('iriscam_rot');
       if (r !== null && r !== '0') {
         document.getElementById('resSel').value = r;
         sendCmd('res', r);
@@ -425,7 +451,20 @@ static const char FPV_PAGE[] PROGMEM = R"rawliteral(
         document.getElementById('btnMir').classList.add('on');
         sendCmd('hmirror', 1);
       }
+      if (rot !== null) {
+        const parsedRot = parseInt(rot, 10);
+        if (parsedRot === 0 || parsedRot === 90 || parsedRot === 180 || parsedRot === 270) {
+          state.rot = parsedRot;
+          applyRot();
+        }
+      }
     } catch (_) {}
+  }
+
+  function resetWifi() {
+    if (!confirm('Reset WiFi & buka portal AP IRIS-CAM-AP?')) return;
+    fetch('/cmd?var=wifi_reset&val=1').catch(() => {});
+    txt.textContent = 'Resetting WiFi... Konek ke AP: IRIS-CAM-AP';
   }
 
   function toggleHud() {
@@ -743,7 +782,15 @@ static esp_err_t cmdHandler(httpd_req_t *req) {
       int val = atoi(valStr);
       sensor_t *s = esp_camera_sensor_get();
 
-      if (strcmp(varName, "flash") == 0) {
+      if (strcmp(varName, "wifi_reset") == 0 && val == 1) {
+        httpd_resp_send(req, "OK", HTTPD_RESP_USE_STRLEN);
+        Serial.println("[WIFI] Reset WiFiManager via Web -> Restarting...");
+        WiFiManager wm;
+        wm.resetSettings();
+        delay(300);
+        ESP.restart();
+        return ESP_OK;
+      } else if (strcmp(varName, "flash") == 0) {
         digitalWrite(LED_FLASH_PIN, val ? HIGH : LOW);
       } else if (s != NULL) {
         if (strcmp(varName, "vflip") == 0) {
@@ -850,31 +897,15 @@ void connectWiFiInitial() {
   WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);
 
-  /*
-  // Aktifkan blok ini jika memakai Static IP:
-  if (!WiFi.config(local_IP, gateway, subnet)) {
-    Serial.println("Gagal mengatur Static IP");
-  }
-  */
+  WiFiManager wm;
+  wm.setConnectTimeout(15);
+  wm.setConfigPortalTimeout(180);
 
-  while (WiFi.status() != WL_CONNECTED) {
-    WiFi.disconnect(false, false);
-    delay(200);
-    WiFi.begin(WIFI_SSID, WIFI_PASS);
-    Serial.printf("Menghubungkan ke Wi-Fi %s", WIFI_SSID);
-
-    unsigned long startAttempt = millis();
-    bool ledState = false;
-    while (WiFi.status() != WL_CONNECTED && (millis() - startAttempt < 12000)) {
-      ledState = !ledState;
-      setStatusLed(ledState);
-      delay(300);
-      Serial.print(".");
-    }
-
-    if (WiFi.status() != WL_CONNECTED) {
-      Serial.println("\nBelum terhubung (router belum siap?), mencoba ulang...");
-    }
+  Serial.println("[WIFI] Menjalankan WiFiManager (AP: IRIS-CAM-AP)...");
+  if (!wm.autoConnect("IRIS-CAM-AP")) {
+    Serial.println("[WIFI] Portal WiFiManager timeout -> Restart ESP32-CAM...");
+    delay(500);
+    ESP.restart();
   }
 
   // Nonaktifkan Wi-Fi power saving (daya TX dibiarkan default agar arus tetap stabil)
@@ -977,6 +1008,18 @@ void setup() {
 }
 
 void loop() {
+  if (Serial.available()) {
+    String serCmd = Serial.readStringUntil('\n');
+    serCmd.trim();
+    if (serCmd == "WIFI_RESET") {
+      Serial.println("[WIFI] Reset WiFiManager via Serial -> Restarting...");
+      WiFiManager wm;
+      wm.resetSettings();
+      delay(300);
+      ESP.restart();
+    }
+  }
+
   if (WiFi.status() != WL_CONNECTED) {
     if (wifiWasConnected) {
       wifiWasConnected = false;
@@ -987,12 +1030,10 @@ void loop() {
     // Kedipkan LED status merah selama koneksi terputus
     setStatusLed((millis() / 500) % 2 == 0);
 
-    // Jika putus lebih dari 6 detik, paksa re-trigger koneksi Wi-Fi
+    // Jika putus lebih dari 6 detik, paksa re-trigger koneksi Wi-Fi tersimpan
     if (millis() - wifiLostSinceMs > 6000) {
       wifiLostSinceMs = millis();
-      WiFi.disconnect(false, false);
-      delay(200);
-      WiFi.begin(WIFI_SSID, WIFI_PASS);
+      WiFi.reconnect();
     }
     delay(500);
   } else {

@@ -72,6 +72,8 @@ class HeaderBar extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              _buildWifiResetButton(context, mqttService),
+              const SizedBox(width: 8),
               // E-STOP Button (sends EMERGENCY_STOP to stop motor + servo)
               _buildEmergencyStopButton(context, mqttService),
             ],
@@ -279,6 +281,58 @@ class HeaderBar extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildWifiResetButton(BuildContext context, MqttService mqttService) {
+    return GestureDetector(
+      onTap: () async {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Ganti WiFi Robot?'),
+            content: const Text(
+              'ESP32 akan berhenti, menghapus hotspot tersimpan, dan membuka portal AP "IRIS-ROVER-AP" (192.168.4.1).',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('BATAL'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('RESET WIFI'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed == true) {
+          mqttService.sendWifiReset();
+        }
+      },
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(9999),
+          border: Border.all(color: AppColors.primary.withOpacity(0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.wifi_find_rounded, color: AppColors.primary, size: 16),
+            const SizedBox(width: 5),
+            Text(
+              'GANTI WIFI',
+              style: AppStyles.labelSm(
+                color: AppColors.primary,
+                weight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

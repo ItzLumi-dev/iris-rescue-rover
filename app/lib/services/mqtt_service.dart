@@ -640,6 +640,15 @@ class MqttService extends ChangeNotifier {
     notifyListeners();
   }
 
+  void sendWifiReset() {
+    publish(
+      MqttConfig.topicControl,
+      'WIFI_RESET',
+      qos: MqttQos.atLeastOnce,
+    );
+    _addLog('SYS > WIFI_RESET dikirim (Buka AP IRIS-ROVER-AP)', LogType.info);
+  }
+
   // Speed PWM Slider (QoS 1 + retain agar sinkron saat ESP32 reconnect)
   void setSpeed(int speed) {
     final clamped = speed.clamp(0, 255);
