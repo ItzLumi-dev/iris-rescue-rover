@@ -243,15 +243,17 @@ String getTimestamp() {
              timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
     return String(buf);
   }
-  if (rtcReady) {
+  if (rtcReady && !rtc.lostPower()) {
     DateTime now = rtc.now();
-    char buf[24];
-    snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02dZ",
-             now.year(), now.month(), now.day(),
-             now.hour(), now.minute(), now.second());
-    return String(buf);
+    if (now.year() >= 2024) {
+      char buf[24];
+      snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02dZ",
+               now.year(), now.month(), now.day(),
+               now.hour(), now.minute(), now.second());
+      return String(buf);
+    }
   }
-  return "MS:" + String(millis());
+  return "0000-00-00T00:00:00Z";
 }
 
 void initMicroSD() {
@@ -425,13 +427,19 @@ void updateOled() {
   oled.setCursor(0, 56);
   struct tm timeinfo;
   if (getLocalTime(&timeinfo, 0)) {
-    snprintf(line, sizeof(line), "%02d:%02d:%02d WIB",
+    snprintf(line, sizeof(line), "%04d-%02d-%02d %02d:%02d:%02d",
+             timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday,
              timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
-  } else if (rtcReady) {
+  } else if (rtcReady && !rtc.lostPower()) {
     DateTime t = rtc.now();
-    snprintf(line, sizeof(line), "%02d:%02d:%02d", t.hour(), t.minute(), t.second());
+    if (t.year() >= 2024) {
+      snprintf(line, sizeof(line), "%04d-%02d-%02d %02d:%02d:%02d",
+               t.year(), t.month(), t.day(), t.hour(), t.minute(), t.second());
+    } else {
+      snprintf(line, sizeof(line), "0000-00-00 00:00:00");
+    }
   } else {
-    snprintf(line, sizeof(line), "RTC tidak ada");
+    snprintf(line, sizeof(line), "0000-00-00 00:00:00");
   }
   oled.print(line);
 
