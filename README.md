@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🤖 IRIS — IoT Search & Rescue Robot System
+# IRIS — IoT Search & Rescue Robot System
 
 **Integrated Embedded Robotics, Low-Latency FPV Vision & Cloud Telemetry for GARUDA Operation**
 
@@ -32,18 +32,18 @@
 
 ```mermaid
 flowchart LR
-    subgraph Operator["🎮 Operator Control Station"]
+    subgraph Operator["Operator Control Station"]
         APP["Flutter Mobile / Desktop App (app/)"]
         WEB["Web Control Station (web/)"]
         FPV["Browser FPV Client"]
     end
 
-    subgraph Cloud["☁️ Cloud & Messaging Layer"]
+    subgraph Cloud["Cloud & Messaging Layer"]
         EMQX["EMQX Cloud Broker\nWSS :8084 ↔ MQTTS :8883"]
         FB["Firebase Realtime Database\n/missions/team08.json"]
     end
 
-    subgraph Rover["🤖 Onboard Hardware"]
+    subgraph Rover["Onboard Hardware"]
         ESP["ESP32 Rover Controller (robot_v2/)\nL298N • 2x Servo • MLX90614 • DS3231 • OLED • SD"]
         CAM["ESP32-CAM Vision Node (cam/)\nAI-Thinker OV2640 • 4MB PSRAM • iriscam.local"]
     end
@@ -95,7 +95,7 @@ iris-rescue-rover/
 ## Hardware Configuration
 
 <details>
-<summary><b>📌 ESP32 Rover Pin Mapping (<code>robot_v2</code>) — Click to expand</b></summary>
+<summary><b>ESP32 Rover Pin Mapping (<code>robot_v2</code>) — Click to expand</b></summary>
 
 | Subsystem | Signal / Module | GPIO / Address | Notes |
 | :--- | :--- | :---: | :--- |
