@@ -62,6 +62,7 @@ class MqttService extends ChangeNotifier {
   int _gripAngle = 180;
   bool _fbHotspotSent = false;
   int _fbToastNonce = 0;
+  double _tempDangerLimit = 40.0;
   Timer? _heartbeatTimer;
 
   // Terminal Logs (max 18 lines)
@@ -100,6 +101,7 @@ class MqttService extends ChangeNotifier {
   int get gripAngle => _gripAngle;
   bool get fbHotspotSent => _fbHotspotSent;
   int get fbToastNonce => _fbToastNonce;
+  double get tempDangerLimit => _tempDangerLimit;
   List<TerminalLog> get terminalLogs => List.unmodifiable(_terminalLogs);
 
   String get diagnosticStatus {
@@ -112,18 +114,19 @@ class MqttService extends ChangeNotifier {
 
   TempStatus get tempStatus {
     if (_temperature < 35.0) return TempStatus.normal;
-    if (_temperature < 40.0) return TempStatus.hangat;
+    if (_temperature < _tempDangerLimit) return TempStatus.hangat;
     return TempStatus.bahaya;
   }
 
   String get tempStatusLabel {
+    final lim = _tempDangerLimit.toStringAsFixed(1);
     switch (tempStatus) {
       case TempStatus.normal:
         return 'Normal (< 35°C)';
       case TempStatus.hangat:
-        return 'Waspada (35-40°C)';
+        return 'Waspada (35-${lim}°C)';
       case TempStatus.bahaya:
-        return 'HOTSPOT (≥ 40°C)!';
+        return 'HOTSPOT (≥ ${lim}°C)!';
     }
   }
 
@@ -388,6 +391,7 @@ class MqttService extends ChangeNotifier {
         final armMatch = RegExp(r'ARM:(\d+)').firstMatch(payload);
         final gripMatch = RegExp(r'GRIP:(\d+)').firstMatch(payload);
         final fbMatch = RegExp(r'FB:(\d)').firstMatch(payload);
+        final limMatch = RegExp(r'LIM:(\d+(?:\.\d+)?)').firstMatch(payload);
 
         if (sdMatch != null) _stSd = sdMatch.group(1) == 'OK';
         if (rtcMatch != null) _stRtc = rtcMatch.group(1) == 'OK';
@@ -405,6 +409,12 @@ class MqttService extends ChangeNotifier {
             _addLog('FIREBASE > Hotspot {"hotspot":true} terkirim!', LogType.rx);
           }
           _fbHotspotSent = fbNow;
+        }
+        if (limMatch != null) {
+          final parsedLim = double.tryParse(limMatch.group(1)!);
+          if (parsedLim != null && parsedLim >= 25.0 && parsedLim <= 100.0) {
+            _tempDangerLimit = parsedLim;
+          }
         }
         notifyListeners();
         continue;
@@ -647,6 +657,21 @@ class MqttService extends ChangeNotifier {
       qos: MqttQos.atLeastOnce,
     );
     _addLog('SYS > WIFI_RESET dikirim (Buka AP IRIS-ROVER-AP)', LogType.info);
+  }
+
+  void setTempDangerLimit(double limit) {
+    final clamped = limit.clamp(25.0, 100.0).toDouble();
+    _tempDangerLimit = clamped;
+    publish(
+      MqttConfig.topicControl,
+      'TEMP_LIMIT:${clamped.toStringAsFixed(1)}',
+      qos: MqttQos.atLeastOnce,
+    );
+    _addLog(
+      'CFG > Batas suhu Hotspot diubah ke ${clamped.toStringAsFixed(1)}°C',
+      LogType.info,
+    );
+    notifyListeners();
   }
 
   // Speed PWM Slider (QoS 1 + retain agar sinkron saat ESP32 reconnect)

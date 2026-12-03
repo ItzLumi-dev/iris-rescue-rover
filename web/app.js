@@ -24,6 +24,7 @@
   let activeDrive = 'STOP';
   let armAngle = 180;
   let gripAngle = 180;
+  let tempDangerLimit = 40.0;
   let lastFbNotified = false;
   let toastTimer = null;
   const tempHistory = [];
@@ -41,6 +42,14 @@
     activeDrivePill: document.getElementById('active-drive-pill'),
     tempDisplay: document.getElementById('temp-display'),
     tempBadge: document.getElementById('temp-badge'),
+    tempLimitVal: document.getElementById('temp-limit-val'),
+    btnEditTempLimit: document.getElementById('btn-edit-temp-limit'),
+    lineLimit30: document.getElementById('line-limit-30'),
+    labelLimit30: document.getElementById('label-limit-30'),
+    lineLimit35: document.getElementById('line-limit-35'),
+    labelLimit35: document.getElementById('label-limit-35'),
+    lineLimitHot: document.getElementById('line-limit-hot'),
+    labelLimitHot: document.getElementById('label-limit-hot'),
     firebaseStatus: document.getElementById('firebase-status'),
     sparkStroke: document.getElementById('sparkline-stroke'),
     sparkFill: document.getElementById('sparkline-fill'),
@@ -130,24 +139,43 @@
     el.fbToastClose.addEventListener('click', hideFirebaseToast);
   }
 
-  function updateSparkline(temp) {
-    tempHistory.push(temp);
-    if (tempHistory.length > 24) tempHistory.shift();
-    if (tempHistory.length < 2) return;
+  function updateThresholdLines(minT, span) {
+    const mapY = (val) => Math.max(4, Math.min(40, 40 - ((val - minT) / span) * 34));
+    const setLine = (lineEl, labelEl, val, txt) => {
+      if (!lineEl || !labelEl) return;
+      const y = mapY(val);
+      lineEl.setAttribute('y1', y.toFixed(1));
+      lineEl.setAttribute('y2', y.toFixed(1));
+      labelEl.setAttribute('y', (y + 3).toFixed(1));
+      if (txt) labelEl.textContent = txt;
+    };
+    setLine(el.lineLimit30, el.labelLimit30, 30.0, '30°');
+    setLine(el.lineLimit35, el.labelLimit35, 35.0, '35°');
+    setLine(el.lineLimitHot, el.labelLimitHot, tempDangerLimit, `${Math.round(tempDangerLimit)}°`);
+  }
 
-    const minT = Math.min(...tempHistory, 20);
-    const maxT = Math.max(...tempHistory, 45);
+  function updateSparkline(temp) {
+    if (typeof temp === 'number' && !Number.isNaN(temp)) {
+      tempHistory.push(temp);
+      if (tempHistory.length > 24) tempHistory.shift();
+    }
+
+    const series = tempHistory.length >= 2 ? tempHistory : [28.0, 28.0];
+    const minT = Math.min(...series, 26) - 1.5;
+    const maxT = Math.max(...series, tempDangerLimit + 3) + 1.5;
     const span = Math.max(5, maxT - minT);
 
-    const pts = tempHistory.map((v, idx) => {
-      const x = (idx / (tempHistory.length - 1)) * 200;
-      const y = 36 - ((v - minT) / span) * 30;
+    updateThresholdLines(minT, span);
+
+    const pts = series.map((v, idx) => {
+      const x = (idx / (series.length - 1)) * 200;
+      const y = 40 - ((v - minT) / span) * 34;
       return `${x.toFixed(1)} ${y.toFixed(1)}`;
     });
 
     const d = `M ${pts.join(' L ')}`;
     el.sparkStroke.setAttribute('d', d);
-    el.sparkFill.setAttribute('d', `${d} L 200 40 L 0 40 Z`);
+    el.sparkFill.setAttribute('d', `${d} L 200 44 L 0 44 Z`);
   }
 
   function connectMqtt() {
@@ -197,11 +225,11 @@
         if (!Number.isNaN(t)) {
           el.tempDisplay.textContent = t.toFixed(1);
           updateSparkline(t);
-          if (t >= 40.0) {
-            el.tempBadge.textContent = 'HOTSPOT (≥ 40°C)!';
+          if (t >= tempDangerLimit) {
+            el.tempBadge.textContent = `HOTSPOT (≥ ${tempDangerLimit.toFixed(1)}°C)!`;
             el.tempBadge.className = 'px-space-sm py-0.5 rounded-full bg-error-container text-tertiary font-label-sm text-label-sm font-bold';
           } else if (t >= 35.0) {
-            el.tempBadge.textContent = 'Waspada (35-40°C)';
+            el.tempBadge.textContent = `Waspada (35-${tempDangerLimit.toFixed(1)}°C)`;
             el.tempBadge.className = 'px-space-sm py-0.5 rounded-full bg-[#FFECC8] text-[#B45309] font-label-sm text-label-sm font-bold';
           } else {
             el.tempBadge.textContent = 'Normal (< 35°C)';
@@ -214,6 +242,7 @@
         const armMatch = msg.match(/ARM:(\d+)/);
         const gripMatch = msg.match(/GRIP:(\d+)/);
         const fbMatch = msg.match(/FB:(\d)/);
+        const limMatch = msg.match(/LIM:(\d+(?:\.\d+)?)/);
 
         if (sdMatch) el.statSd.textContent = sdMatch[1];
         if (rtcMatch) el.statRtc.textContent = rtcMatch[1];
@@ -239,6 +268,14 @@
             appendLog('FIREBASE > Hotspot {"hotspot":true} terkirim!', 'text-secondary-fixed-dim');
           }
           lastFbNotified = fbNow;
+        }
+        if (limMatch) {
+          const parsedLim = parseFloat(limMatch[1]);
+          if (!Number.isNaN(parsedLim) && parsedLim >= 25 && parsedLim <= 100) {
+            tempDangerLimit = parsedLim;
+            if (el.tempLimitVal) el.tempLimitVal.textContent = tempDangerLimit.toFixed(1);
+            updateSparkline(null);
+          }
         }
       }
     });
@@ -498,6 +535,23 @@
     connectMqtt();
   });
 
+  if (el.btnEditTempLimit) {
+    el.btnEditTempLimit.addEventListener('click', () => {
+      const raw = prompt('Masukkan batas suhu Hotspot Firebase (25.0 - 100.0 °C):', tempDangerLimit.toFixed(1));
+      if (raw === null) return;
+      const val = parseFloat(raw.trim().replace(',', '.'));
+      if (Number.isNaN(val) || val < 25 || val > 100) {
+        alert('Nilai harus antara 25.0 hingga 100.0 °C.');
+        return;
+      }
+      tempDangerLimit = val;
+      if (el.tempLimitVal) el.tempLimitVal.textContent = tempDangerLimit.toFixed(1);
+      updateSparkline(null);
+      publishControl(`TEMP_LIMIT:${tempDangerLimit.toFixed(1)}`);
+    });
+  }
+
+  updateSparkline(null);
   syncCamLinks();
   connectMqtt();
 })();

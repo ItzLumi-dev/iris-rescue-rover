@@ -16,6 +16,7 @@
 
 #include <WiFi.h>
 #include <WiFiManager.h>
+#include <Preferences.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <PubSubClient.h>
@@ -68,7 +69,7 @@ const int   ARM_STEP_ANGLE    = 4;
 const int   GRIP_MIN_ANGLE    = 40;
 const int   GRIP_MAX_ANGLE    = 180;
 const int   GRIP_STEP_ANGLE   = 4;
-const float TEMP_DANGER_LIMIT = 40.0;
+float tempDangerLimit = 40.0;
 
 const unsigned long INTERVAL_TEMP_MS             = 1000;
 const unsigned long INTERVAL_DIAG_MS             = 5000;
@@ -321,13 +322,14 @@ void flushPendingSpeedLog() {
 
 // 9. DIAGNOSTIK & OLED
 String buildDiagnosticPayload() {
-  char buf[64];
-  snprintf(buf, sizeof(buf), "SD:%s,RTC:%s,ARM:%d,GRIP:%d,FB:%d",
+  char buf[80];
+  snprintf(buf, sizeof(buf), "SD:%s,RTC:%s,ARM:%d,GRIP:%d,FB:%d,LIM:%.1f",
            sdReady ? "OK" : "ERR",
            rtcReady ? "OK" : "ERR",
            armAngle,
            gripAngle,
-           hotspotNotified ? 1 : 0);
+           hotspotNotified ? 1 : 0,
+           tempDangerLimit);
   return String(buf);
 }
 
@@ -411,7 +413,7 @@ void updateOled() {
   snprintf(line, sizeof(line), "%.1fC", lastValidTemp);
   oled.print(line);
   oled.setTextSize(1);
-  if (lastValidTemp >= TEMP_DANGER_LIMIT) {
+  if (lastValidTemp >= tempDangerLimit) {
     oled.setCursor(72, 32);
     oled.print("PANAS!");
   }
@@ -533,6 +535,19 @@ void onMqttMessage(char* topic, byte* payload, unsigned int length) {
     } else if (msg == "CAPIT_NAIK" || msg == "CAPIT_TURUN" || msg == "CAPIT_BUKA" || msg == "CAPIT_TUTUP") {
       applyActuatorCommand(msg);
       logToSD("ACTUATOR", msg);
+    } else if (msg.startsWith("TEMP_LIMIT:")) {
+      float newLimit = msg.substring(11).toFloat();
+      if (newLimit >= 25.0 && newLimit <= 100.0) {
+        tempDangerLimit = newLimit;
+        Preferences prefs;
+        if (prefs.begin("iris_cfg", false)) {
+          prefs.putFloat("temp_limit", tempDangerLimit);
+          prefs.end();
+        }
+        Serial.printf("[CFG] Batas suhu Hotspot diubah -> %.1f C\n", tempDangerLimit);
+        logToSD("CFG", String("TEMP_LIMIT:") + String(tempDangerLimit, 1));
+        publishDiagnostics();
+      }
     } else if (msg == "WIFI_RESET") {
       motorStop();
       wifiManager.resetSettings();
@@ -710,8 +725,8 @@ void handleTemperatureSensor() {
 
     Serial.printf("[MLX90614] Objek: %s C | Ambient: %.1f C\n", payload, ambTempC);
 
-    if (objTempC >= TEMP_DANGER_LIMIT) {
-      Serial.println("[ALERT] SUHU BAHAYA PANAS (>= 40.0 C)!");
+    if (objTempC >= tempDangerLimit) {
+      Serial.printf("[ALERT] SUHU BAHAYA PANAS (>= %.1f C)!\n", tempDangerLimit);
       if (now - lastOverheatLogMs >= LOG_OVERHEAT_INTERVAL) {
         lastOverheatLogMs = now;
         logToSD("OVERHEAT", payload);
@@ -720,8 +735,8 @@ void handleTemperatureSensor() {
         lastFirebaseHotspotMs = now;
         kirimDataHotspot();
       }
-    } else if (objTempC < (TEMP_DANGER_LIMIT - 2.0) && hotspotNotified) {
-      // Reset flag jika suhu sudah turun di bawah 38.0 C agar bisa kirim ulang saat panas lagi
+    } else if (objTempC < (tempDangerLimit - 2.0) && hotspotNotified) {
+      // Reset flag jika suhu sudah turun di bawah (batas - 2.0 C) agar bisa kirim ulang saat panas lagi
       hotspotNotified = false;
       publishDiagnostics();
     }
@@ -735,6 +750,15 @@ void setup() {
   Serial.begin(115200);
   delay(300);
   Serial.println("\n[BOOT] IRIS ESP32 Robot Controller initializing...");
+
+  {
+    Preferences prefs;
+    if (prefs.begin("iris_cfg", true)) {
+      tempDangerLimit = prefs.getFloat("temp_limit", 40.0);
+      prefs.end();
+    }
+    Serial.printf("[CFG] Batas suhu Hotspot aktif: %.1f C\n", tempDangerLimit);
+  }
 
   pinMode(PIN_LED_STATUS, OUTPUT);
   digitalWrite(PIN_LED_STATUS, LOW);

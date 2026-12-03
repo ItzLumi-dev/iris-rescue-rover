@@ -284,14 +284,24 @@
                   </div>
                   <div class="flex flex-col items-end">
                     <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">THRESHOLD</span>
-                    <span class="font-label-md text-label-md text-tertiary font-bold">Limit 40.0°C</span>
+                    <button id="btn-edit-temp-limit" type="button" title="Ubah Batas Suhu Hotspot"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-tertiary-fixed text-tertiary font-label-md text-label-md font-bold hover:opacity-90 cursor-pointer">
+                      <span>Limit <span id="temp-limit-val">40.0</span>°C</span>
+                      <span class="material-symbols-outlined text-[14px]">tune</span>
+                    </button>
                   </div>
                 </div>
 
-                <div class="h-10 w-full mb-space-sm">
-                  <svg class="w-full h-full text-primary" fill="none" preserveAspectRatio="none" viewBox="0 0 200 40">
-                    <path id="sparkline-stroke" d="M 0 32 L 200 32" stroke="currentColor" stroke-linecap="round" stroke-width="2.5"></path>
-                    <path id="sparkline-fill" d="M 0 32 L 200 32 L 200 40 L 0 40 Z" fill="currentColor" fill-opacity="0.08"></path>
+                <div class="h-12 w-full mb-space-sm">
+                  <svg class="w-full h-full text-primary" fill="none" preserveAspectRatio="none" viewBox="0 0 200 44">
+                    <line id="line-limit-30" x1="0" y1="36" x2="180" y2="36" stroke="#006a6a" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="4 4"></line>
+                    <text id="label-limit-30" x="183" y="39" fill="#006a6a" font-size="8" font-family="JetBrains Mono, monospace" font-weight="700">30°</text>
+                    <line id="line-limit-35" x1="0" y1="24" x2="180" y2="24" stroke="#d97706" stroke-opacity="0.6" stroke-width="1" stroke-dasharray="4 4"></line>
+                    <text id="label-limit-35" x="183" y="27" fill="#d97706" font-size="8" font-family="JetBrains Mono, monospace" font-weight="700">35°</text>
+                    <line id="line-limit-hot" x1="0" y1="10" x2="180" y2="10" stroke="#ad1220" stroke-opacity="0.7" stroke-width="1" stroke-dasharray="4 4"></line>
+                    <text id="label-limit-hot" x="183" y="13" fill="#ad1220" font-size="8" font-family="JetBrains Mono, monospace" font-weight="700">40°</text>
+                    <path id="sparkline-stroke" d="M 0 36 L 200 36" stroke="currentColor" stroke-linecap="round" stroke-width="2.5"></path>
+                    <path id="sparkline-fill" d="M 0 36 L 200 36 L 200 44 L 0 44 Z" fill="currentColor" fill-opacity="0.08"></path>
                   </svg>
                 </div>
 

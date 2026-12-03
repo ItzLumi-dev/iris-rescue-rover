@@ -7,10 +7,67 @@ import '../services/mqtt_service.dart';
 class TemperatureCard extends StatelessWidget {
   const TemperatureCard({super.key});
 
+  Future<void> _showLimitDialog(
+    BuildContext context,
+    MqttService mqttService,
+  ) async {
+    final controller = TextEditingController(
+      text: mqttService.tempDangerLimit.toStringAsFixed(1),
+    );
+    final result = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Atur Batas Suhu Hotspot'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'ESP32 mengirim alert ke Firebase jika suhu objek ≥ batas ini (25.0 – 100.0 °C).',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Batas Hotspot (°C)',
+                suffixText: '°C',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('BATAL'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final val = double.tryParse(
+                controller.text.trim().replaceAll(',', '.'),
+              );
+              if (val != null && val >= 25.0 && val <= 100.0) {
+                Navigator.of(ctx).pop(val);
+              }
+            },
+            child: const Text('SIMPAN'),
+          ),
+        ],
+      ),
+    );
+    if (result != null) {
+      mqttService.setTempDangerLimit(result);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final mqttService = context.watch<MqttService>();
     final temp = mqttService.temperature;
+    final dangerLimit = mqttService.tempDangerLimit;
     final status = mqttService.tempStatus;
 
     Color badgeBg;
@@ -142,11 +199,35 @@ class TemperatureCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        'Hotspot ≥ 40°C',
-                        style: AppStyles.labelSm(
-                          color: AppColors.tertiary,
-                          weight: FontWeight.w700,
+                      GestureDetector(
+                        onTap: () => _showLimitDialog(context, mqttService),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.tertiaryFixed,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Hotspot ≥ ${dangerLimit.toStringAsFixed(1)}°C',
+                                style: AppStyles.labelSm(
+                                  color: AppColors.tertiary,
+                                  weight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.tune_rounded,
+                                size: 12,
+                                color: AppColors.tertiary,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -158,7 +239,7 @@ class TemperatureCard extends StatelessWidget {
 
           const SizedBox(height: 4),
 
-          // Dynamic Sparkline Graph
+          // Dynamic Sparkline Graph with 3 Dashed Threshold Lines
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
@@ -169,6 +250,7 @@ class TemperatureCard extends StatelessWidget {
                       ? const [28.0, 28.0]
                       : mqttService.tempHistory,
                   lineColor: sparklineColor,
+                  dangerLimit: dangerLimit,
                 ),
               ),
             ),
@@ -196,7 +278,9 @@ class TemperatureCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  mqttService.fbHotspotSent ? 'TRIGGERED (≥ 40°C)' : 'STANDBY',
+                  mqttService.fbHotspotSent
+                      ? 'TRIGGERED (≥ ${dangerLimit.toStringAsFixed(1)}°C)'
+                      : 'STANDBY',
                   style: AppStyles.labelSm(
                     color: mqttService.fbHotspotSent
                         ? AppColors.tertiary
@@ -216,8 +300,51 @@ class TemperatureCard extends StatelessWidget {
 class SparklinePainter extends CustomPainter {
   final List<double> data;
   final Color lineColor;
+  final double dangerLimit;
 
-  SparklinePainter({required this.data, required this.lineColor});
+  SparklinePainter({
+    required this.data,
+    required this.lineColor,
+    required this.dangerLimit,
+  });
+
+  void _drawDashedThreshold(
+    Canvas canvas,
+    Size size,
+    double tempVal,
+    double minVal,
+    double maxVal,
+    Color color,
+    String label,
+  ) {
+    final normalized = (tempVal - minVal) / (maxVal - minVal);
+    final y = size.height - (normalized * size.height).clamp(0.0, size.height);
+    final dashPaint = Paint()
+      ..color = color.withOpacity(0.55)
+      ..strokeWidth = 1.1
+      ..style = PaintingStyle.stroke;
+
+    const double dashWidth = 4.0;
+    const double dashSpace = 4.0;
+    double x = 0.0;
+    while (x < size.width - 26) {
+      canvas.drawLine(Offset(x, y), Offset(x + dashWidth, y), dashPaint);
+      x += dashWidth + dashSpace;
+    }
+
+    final tp = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: TextStyle(
+          color: color.withOpacity(0.85),
+          fontSize: 8.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(size.width - tp.width, (y - tp.height / 2).clamp(0.0, size.height - tp.height)));
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -244,9 +371,24 @@ class SparklinePainter extends CustomPainter {
     double minVal = data.reduce((a, b) => a < b ? a : b);
     double maxVal = data.reduce((a, b) => a > b ? a : b);
 
-    minVal = minVal - 2.0;
-    maxVal = maxVal + 2.0;
+    if (minVal > 26.0) minVal = 26.0;
+    if (maxVal < dangerLimit + 3.0) maxVal = dangerLimit + 3.0;
+    minVal = minVal - 1.5;
+    maxVal = maxVal + 1.5;
     if (maxVal <= minVal) maxVal = minVal + 5.0;
+
+    // 3 Garis Batas Suhu Putus-Putus: Normal (30°C), Waspada (35°C), Hotspot (dinamis)
+    _drawDashedThreshold(canvas, size, 30.0, minVal, maxVal, AppColors.secondary, '30°');
+    _drawDashedThreshold(canvas, size, 35.0, minVal, maxVal, const Color(0xFFD97706), '35°');
+    _drawDashedThreshold(
+      canvas,
+      size,
+      dangerLimit,
+      minVal,
+      maxVal,
+      AppColors.tertiary,
+      '${dangerLimit.toStringAsFixed(0)}°',
+    );
 
     final path = Path();
     final fillPath = Path();
@@ -286,6 +428,8 @@ class SparklinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant SparklinePainter oldDelegate) {
-    return oldDelegate.data != data || oldDelegate.lineColor != lineColor;
+    return oldDelegate.data != data ||
+        oldDelegate.lineColor != lineColor ||
+        oldDelegate.dangerLimit != dangerLimit;
   }
 }
