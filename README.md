@@ -31,28 +31,32 @@
 ## System Architecture
 
 ```mermaid
-flowchart LR
-    subgraph Operator["Operator Control Station"]
-        APP["Flutter Mobile / Desktop App (app/)"]
-        WEB["Web Control Station (web/)"]
-        FPV["Browser FPV Client"]
-    end
+flowchart TD
+    APP["Flutter Client<br/>(app/)"]
+    WEB["Web Control Station<br/>(web/)"]
+    FPV["FPV Browser Viewer<br/>(http://iriscam.local)"]
 
-    subgraph Cloud["Cloud & Messaging Layer"]
-        EMQX["EMQX Cloud Broker\nWSS :8084 ↔ MQTTS :8883"]
-        FB["Firebase Realtime Database\n/missions/team08.json"]
-    end
+    EMQX["EMQX Cloud Broker<br/>WSS :8084 / MQTTS :8883"]
+    FB["Firebase RTDB<br/>/missions/team08.json"]
 
-    subgraph Rover["Onboard Hardware"]
-        ESP["ESP32 Rover Controller (robot_v2/)\nL298N • 2x Servo • MLX90614 • DS3231 • OLED • SD"]
-        CAM["ESP32-CAM Vision Node (cam/)\nAI-Thinker OV2640 • 4MB PSRAM • iriscam.local"]
-    end
+    ESP["ESP32 Rover Controller<br/>(robot_v2/)"]
+    CAM["ESP32-CAM Vision Node<br/>(cam/)"]
+    HW["L298N • 2x Servo • MLX90614<br/>DS3231 • SSD1306 • MicroSD"]
 
-    APP <-->|"WSS 8084 (TLS)"| EMQX
-    WEB <-->|"WSS 8084 (TLS)"| EMQX
-    EMQX <-->|"MQTTS 8883 (TLS)"| ESP
-    ESP -->|"HTTPS PATCH {hotspot:true}"| FB
-    FPV <-->|"Direct Wireless LAN\nWS /ws • MJPEG /video"| CAM
+    APP <-->|"WSS (TLS)"| EMQX
+    WEB <-->|"WSS (TLS)"| EMQX
+    EMQX <-->|"MQTTS (TLS)"| ESP
+    ESP -->|"HTTPS PATCH<br/>{hotspot: true}"| FB
+    ESP --- HW
+    FPV <-->|"Direct Wi-Fi LAN<br/>WS /ws & MJPEG /video"| CAM
+
+    classDef client fill:#eff4ff,stroke:#004cca,color:#0b1c30,stroke-width:1.5px;
+    classDef cloud fill:#f0fdfa,stroke:#006a6a,color:#0b1c30,stroke-width:1.5px;
+    classDef edge fill:#ffffff,stroke:#424656,color:#0b1c30,stroke-width:1.5px;
+
+    class APP,WEB,FPV client;
+    class EMQX,FB cloud;
+    class ESP,CAM,HW edge;
 ```
 
 ---
