@@ -17,27 +17,26 @@ class TemperatureCard extends StatelessWidget {
     final result = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Atur Batas Suhu Hotspot'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'ESP32 mengirim alert ke Firebase jika suhu objek ≥ batas ini (25.0 – 100.0 °C).',
-              style: TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Batas Hotspot (°C)',
-                suffixText: '°C',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        titlePadding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+        contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        title: const Text(
+          'Atur Batas Suhu Hotspot',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            isDense: true,
+            labelText: 'Batas Hotspot (°C)',
+            helperText: 'Rentang 25.0 – 100.0 °C',
+            suffixText: '°C',
+            border: OutlineInputBorder(),
+          ),
         ),
         actions: [
           TextButton(
