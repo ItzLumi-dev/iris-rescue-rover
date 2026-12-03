@@ -75,13 +75,18 @@ const unsigned long INTERVAL_DIAG_MS             = 5000;
 const unsigned long INTERVAL_RECONNECT_MS        = 3000;
 const unsigned long INTERVAL_LED_BLINK_MS        = 300;
 const unsigned long PING_TIMEOUT_MS              = 6000;
+const unsigned long DRIVE_COMMAND_TIMEOUT_MS     = 1500;
 const unsigned long LOG_SPEED_MIN_INTERVAL       = 500;
 const unsigned long LOG_OVERHEAT_INTERVAL        = 5000;
 const unsigned long INTERVAL_FIREBASE_HOTSPOT_MS = 5000;
+const unsigned long INTERVAL_NTP_RESYNC_MS       = 6UL * 60UL * 60UL * 1000UL;
 
 // 4. OBJEK & STATE GLOBAL
 WiFiClientSecure espClient;
 PubSubClient     mqttClient(espClient);
+WiFiManager     wifiManager;
+const char* WIFI_AP_NAME = "IRIS-ROVER-AP";
+const char* WIFI_AP_PASS = "akugatau";
 
 Servo servoArm;
 Servo servoGrip;
@@ -99,12 +104,14 @@ bool sdReady           = false;
 bool rtcReady          = false;
 bool mlxReady          = false;
 bool hotspotNotified   = false;
+bool ntpSynced         = false;
+unsigned long lastNtpSyncMs = 0;
 
 // OLED SSD1306 128x64
 const int           OLED_WIDTH       = 128;
 const int           OLED_HEIGHT      = 64;
 const uint8_t       OLED_ADDR        = 0x3C;
-const unsigned long INTERVAL_OLED_MS = 500;
+const unsigned long INTERVAL_OLED_MS = 1000;
 
 Adafruit_SSD1306 oled(OLED_WIDTH, OLED_HEIGHT, &Wire, -1);
 bool          oledReady  = false;
@@ -115,11 +122,15 @@ unsigned long lastDiagPublishMs     = 0;
 unsigned long lastReconnectMs       = 0;
 unsigned long lastLedToggleMs       = 0;
 unsigned long lastHeartbeatMs       = 0;
+unsigned long lastDriveCommandMs    = 0;
 unsigned long lastSpeedLogMs        = 0;
 unsigned long lastOverheatLogMs     = 0;
 unsigned long lastFirebaseHotspotMs = 0;
+unsigned long lastWifiApCheckMs     = 0;
 int           pendingSpeedLog       = -1;
 bool          ledState              = false;
+
+void publishDiagnostics();
 
 // 5. HELPER PWM (CORE v2.x & v3.x)
 void setupMotorPwm() {
@@ -223,6 +234,14 @@ void applyActuatorCommand(const String& cmd) {
 
 // 8. RTC TIMESTAMP & LOGGING MICROSD
 String getTimestamp() {
+  struct tm timeinfo;
+  if (getLocalTime(&timeinfo, 0)) {
+    char buf[24];
+    snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02dZ",
+             timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday,
+             timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
+    return String(buf);
+  }
   if (rtcReady) {
     DateTime now = rtc.now();
     char buf[24];
@@ -334,6 +353,30 @@ void initOled() {
   oled.display();
 }
 
+bool syncTimeFromNtp() {
+  if (WiFi.status() != WL_CONNECTED) return false;
+
+  configTzTime("WIB-7", "pool.ntp.org", "time.nist.gov");
+  struct tm timeinfo;
+  if (!getLocalTime(&timeinfo, 3000)) {
+    Serial.println("[NTP] Sinkronisasi waktu gagal.");
+    return false;
+  }
+
+  if (rtcReady) {
+    rtc.adjust(DateTime(timeinfo.tm_year + 1900, timeinfo.tm_mon + 1,
+                        timeinfo.tm_mday, timeinfo.tm_hour,
+                        timeinfo.tm_min, timeinfo.tm_sec));
+  }
+
+  ntpSynced = true;
+  lastNtpSyncMs = millis();
+  Serial.printf("[NTP] Waktu WIB: %02d:%02d:%02d %02d-%02d-%04d\n",
+                timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec,
+                timeinfo.tm_mday, timeinfo.tm_mon + 1, timeinfo.tm_year + 1900);
+  return true;
+}
+
 void updateOled() {
   if (!oledReady) return;
 
@@ -378,7 +421,11 @@ void updateOled() {
   oled.print(line);
 
   oled.setCursor(0, 56);
-  if (rtcReady) {
+  struct tm timeinfo;
+  if (getLocalTime(&timeinfo, 0)) {
+    snprintf(line, sizeof(line), "%02d:%02d:%02d WIB",
+             timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
+  } else if (rtcReady) {
     DateTime t = rtc.now();
     snprintf(line, sizeof(line), "%02d:%02d:%02d", t.hour(), t.minute(), t.second());
   } else {
@@ -475,18 +522,27 @@ void onMqttMessage(char* topic, byte* payload, unsigned int length) {
     Serial.printf("[MQTT RX] %s -> %s\n", topic, msg.c_str());
 
     if (msg == "MAJU" || msg == "MUNDUR" || msg == "KIRI" || msg == "KANAN" || msg == "STOP") {
-      applyDriveCommand(msg);
+      if (msg == "STOP") {
+        lastDriveCommandMs = millis();
+        motorStop();
+      } else {
+        lastDriveCommandMs = millis();
+        applyDriveCommand(msg);
+      }
       logToSD("DRIVE", msg);
     } else if (msg == "CAPIT_NAIK" || msg == "CAPIT_TURUN" || msg == "CAPIT_BUKA" || msg == "CAPIT_TUTUP") {
       applyActuatorCommand(msg);
       logToSD("ACTUATOR", msg);
     } else if (msg == "WIFI_RESET") {
       motorStop();
-      WiFiManager wm;
-      wm.resetSettings();
-      Serial.println("[WIFI] Reset WiFiManager via MQTT -> Restarting...");
-      delay(300);
-      ESP.restart();
+      wifiManager.resetSettings();
+      Serial.println("[WIFI] Kredensial WiFi dihapus -> Portal WiFi dibuka...");
+      WiFi.disconnect(true, true);
+      WiFi.mode(WIFI_AP_STA);
+      wifiManager.setConfigPortalBlocking(false);
+      wifiManager.setConfigPortalTimeout(0);
+      wifiManager.setCaptivePortalEnable(false);
+      wifiManager.startConfigPortal(WIFI_AP_NAME, WIFI_AP_PASS);
     }
     return;
   }
@@ -515,33 +571,30 @@ void triggerWifiPortalReset() {
     oled.setTextSize(1);
     oled.setTextColor(SSD1306_WHITE);
     oled.setCursor(0, 12);
-    oled.println("WIFI RESET!");
+    oled.println("PORTAL WIFI!");
     oled.println("Buka AP:");
-    oled.println("IRIS-ROVER-AP");
-    oled.println("192.168.4.1");
+    oled.println(WIFI_AP_NAME);
+    oled.println("IP: 192.168.4.1");
     oled.display();
   }
-  WiFiManager wm;
-  wm.resetSettings();
-  Serial.println("[WIFI] Kredensial dihapus -> Restart ke WiFiManager AP...");
-  delay(500);
-  ESP.restart();
+  wifiManager.resetSettings();
+  WiFi.disconnect(true, true);
+  WiFi.mode(WIFI_AP_STA);
+  wifiManager.setConfigPortalBlocking(false);
+  wifiManager.setConfigPortalTimeout(0);
+  wifiManager.setCaptivePortalEnable(false);
+  wifiManager.startConfigPortal(WIFI_AP_NAME, WIFI_AP_PASS);
+  Serial.println("[WIFI] Portal WiFi aktif tanpa mematikan AP.");
 }
 
 void connectWiFi() {
-  if (WiFi.status() == WL_CONNECTED) return;
-
   pinMode(0, INPUT_PULLUP);
-  WiFi.mode(WIFI_STA);
+  WiFi.mode(WIFI_AP_STA);
   WiFi.setSleep(false);
-
-  WiFiManager wm;
-  wm.setConnectTimeout(15);
-  wm.setConfigPortalTimeout(180);
 
   if (digitalRead(0) == LOW) {
     Serial.println("[WIFI] Tombol BOOT ditahan -> Reset WiFiManager...");
-    wm.resetSettings();
+    wifiManager.resetSettings();
   }
 
   if (oledReady) {
@@ -549,24 +602,36 @@ void connectWiFi() {
     oled.setTextSize(1);
     oled.setTextColor(SSD1306_WHITE);
     oled.setCursor(0, 8);
-    oled.println("Menghubungkan WiFi...");
-    oled.println("Jika gagal, konek ke:");
-    oled.println("AP: IRIS-ROVER-AP");
-    oled.println("IP: 192.168.4.1");
+    oled.println("WIFI SETUP");
+    oled.print("AP: ");
+    oled.println(WIFI_AP_NAME);
+    oled.println("192.168.4.1");
     oled.display();
   }
 
-  Serial.println("[WIFI] Menjalankan WiFiManager (AP: IRIS-ROVER-AP)...");
-  if (!wm.autoConnect("IRIS-ROVER-AP")) {
-    Serial.println("[WIFI] Portal WiFiManager timeout -> Restart ESP32...");
-    delay(500);
-    ESP.restart();
+  wifiManager.setConnectTimeout(15);
+  wifiManager.setConfigPortalBlocking(false);
+  wifiManager.setConfigPortalTimeout(0);
+  wifiManager.setCaptivePortalEnable(false);
+
+  Serial.println("[WIFI] Memulai WiFiManager...");
+  bool connected = wifiManager.autoConnect(WIFI_AP_NAME, WIFI_AP_PASS);
+  if (connected && WiFi.status() == WL_CONNECTED) {
+    Serial.printf("\n[WIFI] Terhubung! SSID: %s | IP: %s | RSSI: %d dBm\n",
+                  WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), WiFi.RSSI());
+  } else {
+    Serial.printf("[WIFI] AP aktif: %s | http://192.168.4.1\n", WIFI_AP_NAME);
+  }
+
+  if (!wifiManager.getConfigPortalActive()) {
+    wifiManager.setConfigPortalBlocking(false);
+    wifiManager.setConfigPortalTimeout(0);
+    wifiManager.setCaptivePortalEnable(false);
+    wifiManager.startConfigPortal(WIFI_AP_NAME, WIFI_AP_PASS);
   }
 
   WiFi.setSleep(false);
   digitalWrite(PIN_LED_STATUS, HIGH);
-  Serial.printf("\n[WIFI] Terhubung! SSID: %s | IP: %s | RSSI: %d dBm\n",
-                WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), WiFi.RSSI());
 }
 
 void maintainMqttConnection() {
@@ -605,6 +670,9 @@ void maintainMqttConnection() {
     mqttClient.subscribe(TOPIC_SPEED);
     Serial.printf("[MQTT] Subscribed: %s & %s\n", TOPIC_CONTROL, TOPIC_SPEED);
 
+    motorStop();
+    mqttClient.publish(TOPIC_CONTROL, "STOP", true);
+    mqttClient.publish(TOPIC_CONTROL, "STOP", false);
     lastHeartbeatMs = millis();
     publishDiagnostics();
     logToSD("SYS", "MQTT_CONNECTED");
@@ -729,6 +797,26 @@ void setup() {
 }
 
 void loop() {
+  wifiManager.process();
+
+  if (WiFi.status() == WL_CONNECTED) {
+    unsigned long nowSync = millis();
+    if (!ntpSynced || nowSync - lastNtpSyncMs >= INTERVAL_NTP_RESYNC_MS) {
+      syncTimeFromNtp();
+    }
+  }
+
+  unsigned long nowWifi = millis();
+  if (nowWifi - lastWifiApCheckMs >= 5000) {
+    lastWifiApCheckMs = nowWifi;
+    if (WiFi.getMode() != WIFI_AP_STA) {
+      WiFi.mode(WIFI_AP_STA);
+    }
+    if (WiFi.softAPSSID().length() == 0) {
+      WiFi.softAP(WIFI_AP_NAME, WIFI_AP_PASS);
+    }
+  }
+
   // Tekan tahan tombol BOOT (GPIO 0) 2 detik atau kirim "WIFI_RESET" di Serial untuk ganti hotspot
   static unsigned long bootHoldStart = 0;
   if (digitalRead(0) == LOW) {
@@ -756,6 +844,12 @@ void loop() {
   maintainMqttConnection();
   if (mqttClient.connected()) {
     mqttClient.loop();
+  }
+
+  if (currentDrive != "STOP" && millis() - lastDriveCommandMs > DRIVE_COMMAND_TIMEOUT_MS) {
+    motorStop();
+    Serial.println("[SAFETY] Perintah arah tidak diperbarui -> Motor STOP!");
+    logToSD("SAFETY", "DRIVE_COMMAND_TIMEOUT");
   }
 
   if (currentDrive != "STOP" && millis() - lastHeartbeatMs > PING_TIMEOUT_MS) {

@@ -20,6 +20,7 @@
   let config = loadConfig();
   let mqttClient = null;
   let pingTimer = null;
+  let driveHeartbeatTimer = null;
   let activeDrive = 'STOP';
   let armAngle = 180;
   let gripAngle = 180;
@@ -197,15 +198,14 @@
           el.tempDisplay.textContent = t.toFixed(1);
           updateSparkline(t);
           if (t >= 40.0) {
-            el.tempBadge.textContent = 'HOTSPOT (>= 40°C)';
+            el.tempBadge.textContent = 'HOTSPOT (≥ 40°C)!';
             el.tempBadge.className = 'px-space-sm py-0.5 rounded-full bg-error-container text-tertiary font-label-sm text-label-sm font-bold';
-            el.firebaseStatus.textContent = 'TRIGGERED (>= 40°C)';
-            el.firebaseStatus.className = 'font-label-sm text-[10px] font-bold text-tertiary';
+          } else if (t >= 35.0) {
+            el.tempBadge.textContent = 'Waspada (35-40°C)';
+            el.tempBadge.className = 'px-space-sm py-0.5 rounded-full bg-[#FFECC8] text-[#B45309] font-label-sm text-label-sm font-bold';
           } else {
-            el.tempBadge.textContent = 'Normal (< 40°C)';
+            el.tempBadge.textContent = 'Normal (< 35°C)';
             el.tempBadge.className = 'px-space-sm py-0.5 rounded-full bg-surface-container text-secondary font-label-sm text-label-sm font-bold';
-            el.firebaseStatus.textContent = 'STANDBY';
-            el.firebaseStatus.className = 'font-label-sm text-[10px] font-bold text-secondary';
           }
         }
       } else if (topic === TOPICS.diag) {
@@ -229,6 +229,8 @@
         }
         if (fbMatch) {
           const fbNow = fbMatch[1] === '1';
+          el.firebaseStatus.textContent = fbNow ? 'TRIGGERED (≥ 40°C)' : 'STANDBY';
+          el.firebaseStatus.className = `font-label-sm text-[10px] font-bold ${fbNow ? 'text-tertiary' : 'text-secondary'}`;
           if (fbNow && !lastFbNotified) {
             showFirebaseToast(
               'Hotspot Terkirim ke Firebase!',
@@ -244,11 +246,28 @@
 
   function disconnectMqtt() {
     stopPing();
+    stopDriveHeartbeat();
     if (mqttClient) {
       mqttClient.end(true);
       mqttClient = null;
     }
     setMqttState(false, 'OFFLINE', 'bg-tertiary');
+  }
+
+  function stopDriveHeartbeat() {
+    if (driveHeartbeatTimer) {
+      clearInterval(driveHeartbeatTimer);
+      driveHeartbeatTimer = null;
+    }
+  }
+
+  function startDriveHeartbeat() {
+    stopDriveHeartbeat();
+    driveHeartbeatTimer = setInterval(() => {
+      if (mqttClient && mqttClient.connected && activeDrive !== 'STOP') {
+        mqttClient.publish(TOPICS.control, activeDrive, { qos: 0 });
+      }
+    }, 250);
   }
 
   function startPing() {
@@ -281,6 +300,11 @@
     activeDrive = cmd;
     el.activeDrivePill.textContent = cmd === 'STOP' ? 'STANDBY' : cmd;
     publishControl(cmd);
+    if (cmd === 'STOP') {
+      stopDriveHeartbeat();
+    } else {
+      startDriveHeartbeat();
+    }
   }
 
   function publishPwm(val, silent = false) {
