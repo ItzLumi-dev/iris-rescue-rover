@@ -10,9 +10,14 @@ app/release_apk/
 app/.gradle/
 app/android/.gradle/
 app/android/local.properties
+app/android/gradlew
+app/android/gradlew.bat
+app/android/gradle/wrapper/gradle-wrapper.jar
+app/.flutter-plugins-dependencies
 app/ios/.symlinks/
 *.lock
 *.zip
 upload_to_github.py
+classroom/
 .DS_Store
 Thumbs.db

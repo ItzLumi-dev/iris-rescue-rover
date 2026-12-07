@@ -87,7 +87,6 @@ WiFiClientSecure espClient;
 PubSubClient     mqttClient(espClient);
 WiFiManager     wifiManager;
 const char* WIFI_AP_NAME = "IRIS-ROVER-AP";
-const char* WIFI_AP_PASS = "akugatau";
 
 Servo servoArm;
 Servo servoGrip;
@@ -564,8 +563,8 @@ void onMqttMessage(char* topic, byte* payload, unsigned int length) {
       WiFi.mode(WIFI_AP_STA);
       wifiManager.setConfigPortalBlocking(false);
       wifiManager.setConfigPortalTimeout(0);
-      wifiManager.setCaptivePortalEnable(false);
-      wifiManager.startConfigPortal(WIFI_AP_NAME, WIFI_AP_PASS);
+      wifiManager.setCaptivePortalEnable(true);
+      wifiManager.startConfigPortal(WIFI_AP_NAME);
     }
     return;
   }
@@ -605,9 +604,9 @@ void triggerWifiPortalReset() {
   WiFi.mode(WIFI_AP_STA);
   wifiManager.setConfigPortalBlocking(false);
   wifiManager.setConfigPortalTimeout(0);
-  wifiManager.setCaptivePortalEnable(false);
-  wifiManager.startConfigPortal(WIFI_AP_NAME, WIFI_AP_PASS);
-  Serial.println("[WIFI] Portal WiFi aktif tanpa mematikan AP.");
+  wifiManager.setCaptivePortalEnable(true);
+  wifiManager.startConfigPortal(WIFI_AP_NAME);
+  Serial.println("[WIFI] Portal WiFi aktif tanpa password.");
 }
 
 void connectWiFi() {
@@ -615,10 +614,9 @@ void connectWiFi() {
   WiFi.mode(WIFI_AP_STA);
   WiFi.setSleep(false);
 
-  if (digitalRead(0) == LOW) {
-    Serial.println("[WIFI] Tombol BOOT ditahan -> Reset WiFiManager...");
-    wifiManager.resetSettings();
-  }
+  // Setiap boot/reset selalu hapus WiFi lama agar wajib set WiFi baru via portal
+  wifiManager.resetSettings();
+  WiFi.disconnect(true, true);
 
   if (oledReady) {
     oled.clearDisplay();
@@ -628,6 +626,7 @@ void connectWiFi() {
     oled.println("WIFI SETUP");
     oled.print("AP: ");
     oled.println(WIFI_AP_NAME);
+    oled.println("Tanpa Password");
     oled.println("192.168.4.1");
     oled.display();
   }
@@ -635,26 +634,13 @@ void connectWiFi() {
   wifiManager.setConnectTimeout(15);
   wifiManager.setConfigPortalBlocking(false);
   wifiManager.setConfigPortalTimeout(0);
-  wifiManager.setCaptivePortalEnable(false);
+  wifiManager.setCaptivePortalEnable(true);
 
-  Serial.println("[WIFI] Memulai WiFiManager...");
-  bool connected = wifiManager.autoConnect(WIFI_AP_NAME, WIFI_AP_PASS);
-  if (connected && WiFi.status() == WL_CONNECTED) {
-    Serial.printf("\n[WIFI] Terhubung! SSID: %s | IP: %s | RSSI: %d dBm\n",
-                  WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), WiFi.RSSI());
-  } else {
-    Serial.printf("[WIFI] AP aktif: %s | http://192.168.4.1\n", WIFI_AP_NAME);
-  }
-
-  if (!wifiManager.getConfigPortalActive()) {
-    wifiManager.setConfigPortalBlocking(false);
-    wifiManager.setConfigPortalTimeout(0);
-    wifiManager.setCaptivePortalEnable(false);
-    wifiManager.startConfigPortal(WIFI_AP_NAME, WIFI_AP_PASS);
-  }
+  Serial.printf("[WIFI] Membuka portal AP terbuka '%s' (otomatis redirect)...\n", WIFI_AP_NAME);
+  wifiManager.startConfigPortal(WIFI_AP_NAME);
 
   WiFi.setSleep(false);
-  digitalWrite(PIN_LED_STATUS, HIGH);
+  digitalWrite(PIN_LED_STATUS, LOW);
 }
 
 void maintainMqttConnection() {
@@ -845,7 +831,7 @@ void loop() {
       WiFi.mode(WIFI_AP_STA);
     }
     if (WiFi.softAPSSID().length() == 0) {
-      WiFi.softAP(WIFI_AP_NAME, WIFI_AP_PASS);
+      WiFi.softAP(WIFI_AP_NAME);
     }
   }
 
