@@ -31,32 +31,43 @@
 ## System Architecture
 
 ```mermaid
-flowchart TD
-    APP["Flutter Client - app/"]
-    WEB["Web Control Station - web/"]
-    FPV["FPV Browser Viewer - iriscam.local"]
+flowchart LR
+    subgraph OP["Operator Layer"]
+        direction TB
+        APP(["Flutter App"])
+        WEB(["Web Station"])
+        FPV(["FPV Browser"])
+    end
 
-    EMQX["EMQX Cloud Broker - WSS 8084 / MQTTS 8883"]
-    FB["Firebase RTDB - /missions/team08.json"]
+    subgraph CL["Cloud & Messaging"]
+        direction TB
+        EMQX(["EMQX Broker"])
+        FB(["Firebase RTDB"])
+    end
 
-    ESP["ESP32 Rover Controller - robot_v2/"]
-    CAM["ESP32-CAM Vision Node - cam/"]
-    HW["L298N, 2x Servo, MLX90614, DS3231, OLED, MicroSD"]
+    subgraph HW["Rover Hardware"]
+        direction TB
+        ESP(["ESP32 Rover"])
+        CAM(["ESP32-CAM"])
+    end
 
-    APP <-->|"WSS TLS"| EMQX
-    WEB <-->|"WSS TLS"| EMQX
-    EMQX <-->|"MQTTS TLS"| ESP
-    ESP -->|"HTTPS PATCH hotspot=true"| FB
-    ESP --- HW
-    FPV <-->|"Direct Wi-Fi LAN - WS and MJPEG"| CAM
+    APP <-->|"WSS :8084"| EMQX
+    WEB <-->|"WSS :8084"| EMQX
+    EMQX <-->|"MQTTS :8883"| ESP
+    ESP -->|"HTTPS PATCH"| FB
+    FPV <-->|"WS / MJPEG"| CAM
 
-    classDef client fill:#eff4ff,stroke:#004cca,color:#0b1c30,stroke-width:1.5px;
-    classDef cloud fill:#f0fdfa,stroke:#006a6a,color:#0b1c30,stroke-width:1.5px;
-    classDef edge fill:#ffffff,stroke:#424656,color:#0b1c30,stroke-width:1.5px;
+    style OP fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
+    style CL fill:#f0fdfa,stroke:#99f6e4,color:#0f172a
+    style HW fill:#eff6ff,stroke:#bfdbfe,color:#0f172a
+
+    classDef client fill:#ffffff,stroke:#2563eb,color:#0f172a,stroke-width:1.5px;
+    classDef cloud fill:#ffffff,stroke:#0d9488,color:#0f172a,stroke-width:1.5px;
+    classDef node fill:#ffffff,stroke:#334155,color:#0f172a,stroke-width:1.5px;
 
     class APP,WEB,FPV client;
     class EMQX,FB cloud;
-    class ESP,CAM,HW edge;
+    class ESP,CAM node;
 ```
 
 ---
