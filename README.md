@@ -1,5 +1,25 @@
 <div align="center">
 
+# IRIS — IoT Search & Rescue Robot System
+
+**Integrated Embedded Robotics, Low-Latency FPV Vision & Cloud Telemetry for GARUDA Operation**
+
+[![Live Web Station](https://img.shields.io/badge/Live_Control_Station-GitHub_Pages-004cca?style=for-the-badge&logo=githubpages&logoColor=white)](https://itzlumi-dev.github.io/iris-rescue-rover/)
+[![ESP32](https://img.shields.io/badge/MCU-ESP32_%2B_ESP32--CAM-006a6a?style=for-the-badge&logo=espressif&logoColor=white)](#hardware-configuration)
+[![Flutter](https://img.shields.io/badge/Client-Flutter_%2B_Web-02569B?style=for-the-badge&logo=flutter&logoColor=white)](#repository-structure)
+[![MQTT](https://img.shields.io/badge/Broker-EMQX_TLS_(8883%2F8084)-6E2CF2?style=for-the-badge&logo=eclipse-mosquitto&logoColor=white)](#communication--control-protocol)
+[![License](https://img.shields.io/badge/License-Apache_2.0-ad1220?style=for-the-badge)](LICENSE)
+
+[Overview](#overview) •
+[Architecture](#system-architecture) •
+[Features](#key-engineering-features) •
+[Hardware](#hardware-configuration) •
+[Protocol](#communication--control-protocol) •
+[Getting Started](#getting-started) •
+[Team](#team--credits)
+
+</div>
+
 ---
 
 ## Overview
