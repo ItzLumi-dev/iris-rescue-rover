@@ -168,11 +168,11 @@ Sensitive credentials are excluded via `.gitignore`. Copy the templates before b
 
 **Team 08 — IRIS** · Program Studi Teknik Elektro, **Universitas Maritim Raja Ali Haji (UMRAH)**
 
-| Member                          |      NIM      | Role                                                    |
-| :------------------------------ | :------------: | :------------------------------------------------------ |
-| **Irsyadul 'Ibad**        | `2401010084` | Embedded IoT, Firmware & Client Apps Lead               |
-| **Deja Marojahan Sinaga** | `2401010040` | Hardware, Power & Mechatronics Lead                     |
-| **Adekia Zazsyika**       | `2401010048` | System Validation, Cloud Telemetry & Documentation Lead |
+| Member | NIM | GitHub | Role |
+| :--- | :---: | :---: | :--- |
+| **Irsyadul 'Ibad** | `2401010084` | [@ItzLumi-dev](https://github.com/ItzLumi-dev) | Embedded IoT, Firmware & Client Apps Lead |
+| **Deja Marojahan Sinaga** | `2401010040` | [@dejasinaga31](https://github.com/dejasinaga31) | Hardware, Power & Mechatronics Lead |
+| **Adekia Zazsyika** | `2401010048` | — | System Validation, Cloud Telemetry & Documentation Lead |
 
 ---
 
